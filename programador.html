@@ -3201,7 +3201,7 @@ function cuadReportHTML(D,snapNote){
     <tr style="font-weight:800;background:#f8fafc"><td style="padding:6px 8px">Total</td><td style="padding:6px 8px;text-align:right">${fS(K.c)}</td><td style="padding:6px 8px;text-align:right">${fS(K.b)}</td><td style="padding:6px 8px;text-align:right">${f(K.inv,D.hasInv)}</td><td style="padding:6px 8px;text-align:right">${f(K.fac,D.hasFac)}</td>${D.hasInv?`<td style="padding:6px 8px;text-align:right;color:${Math.abs(K.inv-K.b+(K.dev||0))<0.5?'#16803c':'#c62828'}">${sgn(K.inv-K.b+(K.dev||0))}</td>`:''}<td></td></tr></tbody></table>
     ${invExplicaHTML(D,true)}
     ${(D.facAjL&&D.facAjL.length)?`<div style="font-size:11.5px;margin-top:8px;color:#13202e"><b>✏️ Ajustes del master al facturado:</b> `+D.facAjL.map(a=>`${escProy(a.name)} ${a.q>0?'+':''}${fS(a.q)} (${escProy(a.nota)})`).join(' · ')+`</div>`:''}
-    <div style="font-size:10.5px;color:#5f6f82;margin-top:8px">${K.gen?`<b>${K.gen} pesaje(s) generado(s) por conciliación del master con Odoo (sin ticket real de báscula).</b> `:''}Cantidades en unidades de Odoo (sacos; algunos productos a granel van en kg). Promociones y bonificaciones cuentan como el producto base. Tolerancia de peso ±${cfg.tolKg} kg · programado vs cargado ±${cfg.tolProg}%.</div></div>`;
+    </div>`;
 }
 function facAjustar(){ if(!requireMaster())return; const P=CQ.per;
   const D=cuadCompute(P); const L=D.prod.filter(o=>o.fac||o.b).map((o,i)=>(i+1)+') '+o.name+' · facturado '+fS(o.fac)+' · báscula '+fS(o.b)).join('\n');
