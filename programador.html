@@ -3705,7 +3705,7 @@ function marcarDesp(is,t){
 function crearEmbarque(is,t){
   const p=is.pick, lineas=lineasCat(is.od); if(!lineas.length) return false;
   const kg=Math.round(lineas.reduce((a,x)=>a+x.sacos*x.kgSaco,0)), sacos=lineas.reduce((a,x)=>a+x.sacos,0), id='g'+t+'_'+Math.random().toString(36).slice(2,5);
-  const r={id,pedido:p.v||'',cliente:p.cli||'',familia:'',destino:'',estado:'',operador:'',eco:'',tipo:'',peso:String(kg),anden:'',fechaProg:p.f,horaProg:'',horaSalidaProg:'',turno:'',cargador:'',cargador2:'',monta:'',candado:'',
+  const r={id,pedido:p.v||'',cliente:(String(p.cli||'').charAt(0)==='@'||!p.cli)?'CLIENTE POR CONFIRMAR ('+(p.v||p.ref)+')':p.cli,familia:'',destino:'',estado:'',operador:'',eco:'',tipo:'',peso:String(kg),anden:'',fechaProg:p.f,horaProg:'',horaSalidaProg:'',turno:'',cargador:'',cargador2:'',monta:'',candado:'',
     colocacion:'',inicioCarga:'',finCarga:'',libSAP:'',horaSalida:'',kilos:String(kg),sacos:String(sacos),fechaCarga:p.f,despachado:true,motivo:'',obs:'Generado por conciliación del master con Odoo ('+p.ref+')',lotes:lineas.map(x=>({...x})),generado:true};
   DATA.push(r); persist(id,r); cuadSet('bascula/'+id,genBasc(r,lineas,p.ref,t));
   cuadSet('ajustes/'+id+'_'+t,{ts:t,usuario:cuadUser(),id,cliente:r.cliente,pedido:r.pedido,srcs:['crearE'],antes:null,despues:{lotes:lineas},creados:{emb:id,basc:id},picks:[p.ref]});
