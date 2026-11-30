@@ -3365,7 +3365,7 @@ function invExplica(P){
       out.push({pk,q:d,ref:i.picks.map(p=>p.ref).join(', '),rem:i.r.pedido||'',cli:i.r.cliente||'',f:fechaEmb(i.r),causa:d<0?'Odoo sacó menos que lo cargado y facturado: devolución recibida en inventario sin nota de crédito por cantidad (o salida incompleta)':'Odoo sacó más que lo cargado y facturado'}); });
     (i.dup||[]).forEach(p=>p.l.forEach(([pk,l,q])=>{ if(esSacoVacio(pk)||!q) return; out.push({pk,q,ref:p.ref,rem:p.v||'',cli:i.r.cliente||'',f:p.f,causa:'Remisión refacturada ('+remAdminDe(i.r).map(x=>x.v).join(' + ')+'): la salida original sigue viva en Odoo (devolución DEVRE sin aplicar)'}); }));
   });
-  R.odooSolo.concat(R.nodesp.map(n=>n.p)).filter(p=>p.f>=from&&p.f<=to).forEach(p=>{ const ds=remDig(p.v), canc=ds.length&&DATA.some(r=>r.cancelado&&remsEmb(r).some(d=>ds.includes(d)));
+  R.odooSolo.concat(R.nodesp.map(n=>n.p)).filter(p=>p.f>=from&&p.f<=to).forEach(p=>{ const ds=remDig(p.v), canc=(ds.length&&DATA.some(r=>r.cancelado&&remsEmb(r).some(d=>ds.includes(d))))||/cancelad/i.test(((CUAD.bandeja||{})['odoo_'+keySafe(p.ref)]||{}).nota||'');
     p.l.forEach(([pk,l,q])=>{ if(esSacoVacio(pk)||!q) return; out.push({pk,q,ref:p.ref,rem:p.v||'',cli:String(p.cli||'').charAt(0)==='@'?'':p.cli,f:p.f,causa:canc?'Remisión CANCELADA: la salida sigue viva en Odoo (falta reversarla)':'Salida de Odoo sin embarque en el programa'}); }); });
   // agrupa por remisión + causa
   const g=new Map(); out.forEach(x=>{ const k=x.rem+'|'+x.ref+'|'+x.causa; const o=g.get(k)||{rem:x.rem,ref:x.ref,cli:x.cli,f:x.f,causa:x.causa,pks:{},q:0}; o.pks[x.pk]=(o.pks[x.pk]||0)+x.q; o.q+=x.q; g.set(k,o); });
