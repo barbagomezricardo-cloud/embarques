@@ -3021,7 +3021,7 @@ function renderCuadre(){
     (D.hasFac?` <span class="muted">Facturado sin descuento ni maniobra · se restaron ${fS(D.facDesc)} (descuento) y ${fS(D.facMan)} (maniobra) de ${fS(D.facBruto)} facturados</span>`:'');
   const dInvFac=K.inv-K.fac;
   const kp=[
-    {l:'Embarques del periodo',v:K.n,f:`${K.conB} con báscula · ${K.pend} sin báscula`+(K.noProg?` · ${K.noProg} sin programa`:'')+(K.gen?` · ${K.gen} pesajes generados`:''),c:'blue'},
+    {l:'Embarques del periodo',v:K.n,f:`${K.conB} con báscula · ${K.pend} sin báscula`+(K.noProg?` · ${K.noProg} sin programa`:'')+(K.gen&&isMaster?` · ${K.gen} pesajes generados`:''),c:'blue'},
     {l:'Cuadran (3 fuentes)',v:K.ok,f:K.conB?Math.round(K.ok/K.conB*100)+'% de los pesados':'—',c:'ok',bar:K.conB?Math.round(K.ok/K.conB*100):null},
     {l:'Con diferencia',v:K.dif,f:K.ana?K.ana+' ya analizadas':'por analizar',c:K.dif?'late':'ok'},
     {l:'Falta báscula',v:K.pend,f:K.cPend?fS(K.cPend)+' sacos cargados sin pesar':'al corriente',c:K.pend?'warn':'ok'},
