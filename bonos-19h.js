@@ -228,7 +228,8 @@
     var st = D.createElement('style'); st.id = 'bn-css';
     st.textContent = [
       '#bn-root{width:100%;overflow-y:auto;padding:14px 16px 40px;display:grid;gap:14px;align-content:start;color:var(--tinta)}',
-      '#bn-root *{box-sizing:border-box}',
+      '#bn-root *,#par-root *{box-sizing:border-box}',
+      '#par-root{width:100%;overflow-y:auto;padding:14px 16px 40px;display:grid;gap:14px;align-content:start;color:var(--tinta)}',
       '.bn-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
       '.bn-bar h2{margin:0;font:800 1.25rem var(--fd19);flex:1;min-width:200px}',
       '.bn-bar select,.bn-bar button,.bn-btn{font:700 .86rem var(--f19);padding:7px 12px;border-radius:9px;border:1px solid var(--linea);background:var(--blanco);color:var(--tinta);cursor:pointer}',
@@ -358,11 +359,6 @@
       h.push('<div class="bn-card"><div class="hd"><b>' + esc(p.nombre) + '</b><span class="bn-tag ' + (p.kpi.ok >= 3 ? 'ok' : 'no') + '">' + p.kpi.ok + ' de 3 · factor ' + Math.round(p.factor * 100) + '%</span></div><div class="pay">' + $$(p.total) + '</div>' + conceptos(p) + '</div>');
     });
     h.push('</div></div>');
-    // Pareto de clientes
-    h.push('<div class="bn-sec"><h3>Pareto de clientes <small>¿Qué clientes hacen el ' + PAR.corte + ' % del volumen?</small></h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
-      '<select id="bn-parper"><option value="mes"' + (PAR.per === 'mes' ? ' selected' : '') + '>' + MES[m] + ' ' + Y.cy + '</option><option value="ytd"' + (PAR.per === 'ytd' ? ' selected' : '') + '>Acumulado Ene–' + MES[m] + ' ' + Y.cy + '</option><option value="py"' + (PAR.per === 'py' ? ' selected' : '') + '>Año ' + Y.py + ' completo</option></select>' +
-      '<label class="bn-nota">Corte <select id="bn-parcorte">' + [70, 80, 90].map(function (c) { return '<option' + (PAR.corte === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select> %</label>' +
-      '<button class="bn-btn" id="bn-parcsv" type="button">⬇ CSV</button></div>' + paretoHTML({ Y: Y, m: m }) + '</div>');
     // clientes nuevos: seguimiento con filtro (en seguimiento / cerrados con pago / cerrados sin pago / no aplica)
     var _nd = S.nuevosDesde || DEF.nuevosDesde, _maxM = absM(Y.cy, Math.max.apply(null, meses));
     var _L = R.nuevos.map(function (c) { var st0 = mesState(mk(c.y, c.f)).nuevos[c.nombre] || {}; return { c: c, st0: st0, e: estadoNuevo(c, Y, st0, _maxM) }; });
@@ -456,8 +452,6 @@
       if (d.canal != null && R) { var ms = mesState(d.k); ms.nuevos[d.canal] = Object.assign(ms.nuevos[d.canal] || {}, { canal: t.value }); save(); return render(); }
       if (t.id === 'bn-fnuevos') { S.filtroNuevos = t.value; save(); return render(); }
       if (d.kpi != null && R) { var msk = mesState(R.R.key), vt = String(t.value).replace(',', '.').replace(/[^\d.]/g, ''); var vk = vt === '' ? '' : Math.max(0, Math.min(100, Math.round(n(vt) * 10) / 10)); msk.kpi[d.kpi][+d.i] = vk; save(); return render(); }
-      if (t.id === 'bn-parper') { PAR.per = t.value; return render(); }
-      if (t.id === 'bn-parcorte') { PAR.corte = +t.value; return render(); }
       if (t.id === 'bn-kpidoc') { S.kpiDocOdoo = t.checked; save(); return kpiEmbarques(); }
       if (d.pag != null && R) { var msp = mesState(d.k), o = msp.nuevos[d.cli] = Object.assign(msp.nuevos[d.cli] || {}, {}); o['pag' + d.pag] = t.checked; if (d.pag === '2' && t.checked) o.pag1 = true; save(); return render(); }
       if (d.valid != null && R) { var ms2 = mesState(d.k); ms2.nuevos[d.valid] = Object.assign(ms2.nuevos[d.valid] || {}, { excl: !t.checked }); save(); return render(); }
@@ -472,11 +466,10 @@
       if (t.id === 'bn-xls') return excel();
       if (t.id === 'bn-print') return imprimir();
       if (t.id === 'bn-kpiemb') return kpiEmbarques();
-      if (t.id === 'bn-parcsv') return paretoCSV();
     });
   }
   /* ---------- Pareto: clientes que hacen el 80 % del volumen ---------- */
-  var PAR = { per: 'mes', corte: 80 };
+  var PAR = { per: 'mes', corte: 80, m: 0 };
   function paretoHTML(U) {
     var Y = U.Y, m = U.m, meses = PAR.per === 'mes' ? [m] : PAR.per === 'ytd' ? Array.from({ length: m }, function (_, i) { return i + 1; }) : null;
     var L = Y.rows.map(function (r) { var q = 0; if (meses) meses.forEach(function (k) { q += (r.curM && r.curM[k - 1]) || 0; }); else { for (var k = 0; k < 12; k++) q += (r.priorM && r.priorM[k]) || 0; } return { n: r.nombre, v: r.vend || '', q: q }; })
@@ -497,7 +490,7 @@
     return '<div class="bn-nota">Periodo: <b>' + perTxt + '</b> · sacos de venta facturados (sin promociones). La línea roja marca dónde se alcanza el ' + PAR.corte + ' %.</div>' + h;
   }
   function paretoCSV() {
-    var U = W.__bnUltimo; if (!U) return; var Y = U.Y, m = U.m, meses = PAR.per === 'mes' ? [m] : PAR.per === 'ytd' ? Array.from({ length: m }, function (_, i) { return i + 1; }) : null;
+    var dd = datos(); if (!dd) return; var Y = dd.Y, m = PAR.m, meses = PAR.per === 'mes' ? [m] : PAR.per === 'ytd' ? Array.from({ length: m }, function (_, i) { return i + 1; }) : null;
     var L = Y.rows.map(function (r) { var q = 0; if (meses) meses.forEach(function (k) { q += (r.curM && r.curM[k - 1]) || 0; }); else for (var k = 0; k < 12; k++) q += (r.priorM && r.priorM[k]) || 0; return [r.nombre, r.vend || '', q]; }).filter(function (x) { return x[2] > 0; }).sort(function (a, b) { return b[2] - a[2]; });
     var T = L.reduce(function (a, x) { return a + x[2]; }, 0), acc = 0, rows = [['#', 'Cliente', 'Vendedor', 'Sacos', '% del total', 'Acumulado %', 'En el ' + PAR.corte + ' %']];
     L.forEach(function (x, i) { var antes = acc; acc += x[2]; rows.push([i + 1, x[0], x[1], x[2], (x[2] / T * 100).toFixed(2), (acc / T * 100).toFixed(2), antes < T * PAR.corte / 100 ? 'SI' : '']); });
@@ -658,6 +651,28 @@
     XLSX.writeFile(wb, 'Bonos_' + U.Y.cy + '-' + ('0' + U.m).slice(-2) + (sim ? '_escenario' : '') + '.xlsx');
   }
 
+
+  function renderPareto() {
+    css(); var root = D.getElementById('par-root'); if (!root) return;
+    var dd = datos();
+    if (!dd) { root.innerHTML = '<div class="bn-vacio"><b style="font:800 1.2rem var(--fd19)">Carga el reporte de ventas de Odoo</b><span>El Pareto se arma solo con las ventas del archivo que subes al tablero.</span></div>'; return; }
+    var Y = dd.Y, meses = (Y.meses || []).slice().sort(function (a, b) { return a - b; });
+    if (!meses.length) { root.innerHTML = '<div class="bn-vacio">El reporte no trae meses con venta.</div>'; return; }
+    if (meses.indexOf(PAR.m) < 0) { var comp = (Y.complete || meses).slice().sort(function (a, b) { return a - b; }); PAR.m = comp.length ? comp[comp.length - 1] : meses[meses.length - 1]; }
+    var m = PAR.m;
+    root.innerHTML = '<div class="bn-bar"><h2>📐 Pareto de clientes · ¿quiénes hacen el ' + PAR.corte + ' % del volumen?</h2></div>' +
+      '<div class="bn-sec"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
+      '<select id="par-per"><option value="mes"' + (PAR.per === 'mes' ? ' selected' : '') + '>Un mes</option><option value="ytd"' + (PAR.per === 'ytd' ? ' selected' : '') + '>Acumulado del año</option><option value="py"' + (PAR.per === 'py' ? ' selected' : '') + '>Año ' + Y.py + ' completo</option></select>' +
+      (PAR.per === 'py' ? '' : '<label class="bn-nota">' + (PAR.per === 'mes' ? 'Mes' : 'Hasta') + ' <select id="par-mes">' + meses.map(function (x) { return '<option value="' + x + '"' + (x === m ? ' selected' : '') + '>' + MES[x] + ' ' + Y.cy + '</option>'; }).join('') + '</select></label>') +
+      '<label class="bn-nota">Corte <select id="par-corte">' + [70, 80, 90].map(function (c) { return '<option' + (PAR.corte === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select> %</label>' +
+      '<button class="bn-btn" id="par-csv" type="button">⬇ CSV</button></div>' + paretoHTML({ Y: Y, m: m }) + '</div>';
+    if (!root.__par) {
+      root.__par = 1;
+      root.addEventListener('change', function (ev) { var t = ev.target; if (t.id === 'par-per') PAR.per = t.value; else if (t.id === 'par-mes') PAR.m = +t.value; else if (t.id === 'par-corte') PAR.corte = +t.value; else return; renderPareto(); });
+      root.addEventListener('click', function (ev) { if (ev.target.id === 'par-csv') paretoCSV(); });
+    }
+  }
+  W.renderPareto = renderPareto;
   W.renderBonos = function () { if (!S) load(); bind(); render(); };
   W.Bonos19H = { calcular: function (m) { var dd = datos(); if (!S) load(); return dd ? calcular(dd.Y, m) : null; }, pagoVendedor: function (b, v, g) { if (!S) load(); return pagoVendedor(b, v, g); }, nivelArranque: function (v) { if (!S) load(); return nivelArranque(v); } };
 })(window, document);
