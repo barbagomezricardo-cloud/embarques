@@ -353,7 +353,7 @@
     for (i = 0; i < 3; i++) {
       h.push('<tr><td>' + esc(S.kpiA[i][0]) + '</td><td class="r">≥ ' + S.kpiA[i][1] + '%</td><td class="r bn-nota">—</td><td class="r">' + kin('a1', i, R.ms) + '</td><td class="r">' + kin('a2', i, R.ms) + '</td></tr>');
     }
-    h.push('</tbody></table></div><div class="bn-nota">Captura el resultado del mes (%) de cada indicador con lo que sale de Odoo y de la bitácora de redes. Sin datos completos, el factor es el de 1 o 0 indicadores.</div><div class="bn-grid">');
+    h.push('</tbody></table></div><div style="margin:8px 0"><button class="bn-btn pri" id="bn-kpiemb" type="button">⚡ Calcular Jefa de Embarques desde el Programador</button> <span class="bn-nota">Toma los embarques del mes, la báscula, las devoluciones, lo que reportan los vendedores y las salidas de Odoo cargadas en el Cuadre.</span><div id="bn-kpiemb-det"></div></div><div class="bn-nota">Captura el resultado del mes (%) de cada indicador con lo que sale de Odoo y de la bitácora de redes. Sin datos completos, el factor es el de 1 o 0 indicadores.</div><div class="bn-grid">');
     R.personas.filter(function (p) { return p.rol === 'soporte'; }).forEach(function (p) {
       h.push('<div class="bn-card"><div class="hd"><b>' + esc(p.nombre) + '</b><span class="bn-tag ' + (p.kpi.ok >= 3 ? 'ok' : 'no') + '">' + p.kpi.ok + ' de 3 · factor ' + Math.round(p.factor * 100) + '%</span></div><div class="pay">' + $$(p.total) + '</div>' + conceptos(p) + '</div>');
     });
@@ -450,6 +450,7 @@
       if (d.esq != null) { S.esquema[d.esq] = t.value; save(); return render(); }
       if (d.canal != null && R) { var ms = mesState(d.k); ms.nuevos[d.canal] = Object.assign(ms.nuevos[d.canal] || {}, { canal: t.value }); save(); return render(); }
       if (t.id === 'bn-fnuevos') { S.filtroNuevos = t.value; save(); return render(); }
+      if (t.id === 'bn-kpidoc') { S.kpiDocOdoo = t.checked; save(); return kpiEmbarques(); }
       if (d.pag != null && R) { var msp = mesState(d.k), o = msp.nuevos[d.cli] = Object.assign(msp.nuevos[d.cli] || {}, {}); o['pag' + d.pag] = t.checked; if (d.pag === '2' && t.checked) o.pag1 = true; save(); return render(); }
       if (d.valid != null && R) { var ms2 = mesState(d.k); ms2.nuevos[d.valid] = Object.assign(ms2.nuevos[d.valid] || {}, { excl: !t.checked }); save(); return render(); }
     });
@@ -462,7 +463,51 @@
       if (t.id === 'bn-copy') return copiar();
       if (t.id === 'bn-xls') return excel();
       if (t.id === 'bn-print') return imprimir();
+      if (t.id === 'bn-kpiemb') return kpiEmbarques();
     });
+  }
+  /* ---------- Indicadores de la Jefa de Embarques, automáticos desde el Programador ----------
+     1) En fecha comprometida: se cargó el día programado o antes (fecha de carga ≤ fecha programada).
+     2) Sin incidencia: sin entrega con incidencia reportada por el vendedor y sin devolución por daño,
+        faltante o error de surtido.
+     3) Documentación completa el mismo día: remisión capturada, báscula con folio del mismo día de la carga,
+        lotes de Cargadores y, si el Cuadre ya tiene el reporte de movimientos, salida de Odoo del mismo día. */
+  function kpiEmbarques() {
+    var U = W.__bnUltimo, box = D.getElementById('bn-kpiemb-det'); if (!U || !box) return;
+    var P = U.R.key, DB = W.SK_DB || 'https://embarques-mascotas-default-rtdb.firebaseio.com', get = function (p) { return (W.skFetch || fetch)(DB + '/' + p + '.json', { cache: 'no-store' }).then(function (r) { return r.json(); }); };
+    box.innerHTML = '<div class="bn-nota">Calculando ' + P + '…</div>';
+    Promise.all([get('embarques'), get('skan/_cuadre/bascula'), get('skan/_cuadre/devol'), get('skan/_cuadre/odoodata/' + P + '/mov')]).then(function (a) {
+      var E = a[0] || {}, B = a[1] || {}, DV = a[2] || {}, mv = null; try { mv = a[3] ? JSON.parse(a[3]) : null; } catch (e) { }
+      var dig = function (v) { return (String(v || '').match(/\d{4,}/g) || []).map(function (x) { return x.replace(/^0+/, ''); }); };
+      var pickF = {}; if (mv && mv.rows) mv.rows.forEach(function (p) { dig(p.v).forEach(function (d) { if (!pickF[d] || p.f < pickF[d]) pickF[d] = p.f; }); });
+      var devPor = {}; Object.keys(DV).forEach(function (k) { var d = DV[k]; if (d && d.estado !== 'rechazada' && /da[ñn]ad|roto|error|equivocad|faltant|calidad|rechazo/i.test(d.motivo || '')) devPor[d.embId] = d; });
+      var L = Object.keys(E).map(function (id) { var r = E[id]; r.id = r.id || id; return r; }).filter(function (r) {
+        var desp = r.despachado === true || r.despachado === '1' || r.despachado === 1; var f = r.fechaCarga || r.fechaProg || '';
+        return desp && !r.cancelado && f.slice(0, 7) === P;
+      });
+      if (!L.length) { box.innerHTML = '<div class="bn-aviso">No hay embarques despachados en ' + P + '.</div>'; return; }
+      var ex = [[], [], []], ok = [0, 0, 0], odoo = { sin: 0, otro: 0 };
+      L.forEach(function (r) {
+        var fc = r.fechaCarga || r.fechaProg, fp = r.fechaProg || fc, et = (r.pedido || 's/rem') + ' · ' + (r.cliente || '');
+        if (fc <= fp) ok[0]++; else ex[0].push(et + ' — programado ' + fp + ', cargó ' + fc);
+        var inc = r.entregaEstado === 'incidencia' ? 'incidencia del vendedor' + (r.entregaNota ? ': ' + r.entregaNota : '') : devPor[r.id] ? 'devolución: ' + devPor[r.id].motivo : '';
+        if (!inc) ok[1]++; else ex[1].push(et + ' — ' + inc);
+        var b = B[r.id], fl = [];
+        if (!dig(r.pedido).length) fl.push('sin remisión');
+        if (!b || !b.folio) fl.push('sin folio de báscula'); else if (b.fecha && b.fecha !== fc) fl.push('báscula del ' + b.fecha);
+        var lotes = r.lotes ? (Array.isArray(r.lotes) ? r.lotes : Object.values(r.lotes)) : []; if (!lotes.length) fl.push('sin lotes de Cargadores');
+        if (mv) { var fo = dig(r.pedido).map(function (d) { return pickF[d]; }).filter(Boolean)[0]; if (!fo) { odoo.sin++; if (S.kpiDocOdoo) fl.push('sin salida en Odoo'); } else if (fo !== fc) { odoo.otro++; if (S.kpiDocOdoo) fl.push('salida Odoo del ' + fo); } }
+        if (!fl.length) ok[2]++; else ex[2].push(et + ' — ' + fl.join(', '));
+      });
+      var N = L.length, pc = function (i) { return Math.round(ok[i] / N * 1000) / 10; }, ms = mesState(P);
+      [0, 1, 2].forEach(function (i) { ms.kpi.jefa[i] = pc(i); }); save();
+      render();
+      var b2 = D.getElementById('bn-kpiemb-det'); if (!b2) return;
+      var nom = ['En fecha comprometida', 'Sin incidencia', 'Documentación completa el mismo día'];
+      b2.innerHTML = '<div class="bn-tbl" style="margin-top:8px"><table><thead><tr><th>Indicador (' + N + ' embarques de ' + P + ')</th><th class="r">Cumplen</th><th class="r">%</th><th>Excepciones</th></tr></thead><tbody>' +
+        [0, 1, 2].map(function (i) { return '<tr><td>' + nom[i] + '</td><td class="r">' + ok[i] + ' / ' + N + '</td><td class="r"><b>' + pc(i) + '%</b></td><td style="white-space:normal;font-size:.82em">' + (ex[i].length ? ex[i].slice(0, 12).map(esc).join('<br>') + (ex[i].length > 12 ? '<br>… y ' + (ex[i].length - 12) + ' más' : '') : '—') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' + (mv ? '<div class="bn-nota">Salida en Odoo (Inventarios): ' + (N - odoo.sin - odoo.otro) + ' el mismo día · ' + odoo.otro + ' otro día · ' + odoo.sin + ' sin salida. <label><input type="checkbox" id="bn-kpidoc"' + (S.kpiDocOdoo ? ' checked' : '') + '> Exigir también la salida de Odoo el mismo día en el indicador 3</label></div>' : '<div class="bn-nota">Falta cargar en el Cuadre el reporte de movimientos del mes para revisar la salida de Odoo.</div>') + '<div class="bn-nota">Los porcentajes quedaron capturados; puedes ajustarlos a mano.</div>';
+    }).catch(function (e) { box.innerHTML = '<div class="bn-aviso">No se pudo leer el Programador: ' + esc(e && e.message || 'sin conexión') + '</div>'; });
   }
   /* el estado de canalizado/validación vive en el mes de la 1.ª compra del cliente */
   function resumenTexto() {
