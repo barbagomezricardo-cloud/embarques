@@ -15,7 +15,9 @@ window.CLI_CFG = {
   vapidKey: "",
   // WhatsApp de respaldo si el vendedor no tiene número dado de alta (10 dígitos).
   waRespaldo: "",
+  // WhatsApp de la Gerencia Comercial (botón en «Mensaje a gerencia»).
+  waGerencia: "3921364253",
   // Correo para solicitudes de privacidad (derechos ARCO). Vacío = "con tu vendedor o la Gerencia Comercial".
   correoPrivacidad: "",
-  version: "1.1.0"
+  version: "1.1.1"
 };
