@@ -652,6 +652,15 @@
   }
 
 
+  function paretoDir() {
+    var dd = datos(); if (!dd || typeof W.ParetoReporte !== 'function') return alert('No se pudo armar el reporte: recarga la página.');
+    var Y = dd.Y, niv = {}; try { (dd.DT.clients || []).forEach(function (c) { niv[c.nombre] = c.nivel || ''; }); } catch (e) { }
+    var rows = Y.rows.map(function (r) { return { n: r.nombre, e: r.estado || 'SIN DATOS', v: r.vend || '', l: niv[r.nombre] || '', c: (r.curM || []).map(function (x) { return Math.round(x || 0); }), p: (r.priorM || []).map(function (x) { return Math.round(x || 0); }) }; })
+      .filter(function (r) { return r.c.some(Boolean) || r.p.some(Boolean); });
+    var d = new Date(), pd = function (x) { return ('0' + x).slice(-2); };
+    W.ParetoReporte({ cy: Y.cy, py: Y.py, meses: (Y.meses || []).slice().sort(function (a, b) { return a - b; }), m: PAR.m, per: PAR.per, corte: PAR.corte, rows: rows,
+      gen: pd(d.getDate()) + '/' + pd(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pd(d.getHours()) + ':' + pd(d.getMinutes()), fname: d.getFullYear() + pd(d.getMonth() + 1) + pd(d.getDate()) });
+  }
   function renderPareto() {
     css(); var root = D.getElementById('par-root'); if (!root) return;
     var dd = datos();
@@ -665,11 +674,11 @@
       '<select id="par-per"><option value="mes"' + (PAR.per === 'mes' ? ' selected' : '') + '>Un mes</option><option value="ytd"' + (PAR.per === 'ytd' ? ' selected' : '') + '>Acumulado del año</option><option value="py"' + (PAR.per === 'py' ? ' selected' : '') + '>Año ' + Y.py + ' completo</option></select>' +
       (PAR.per === 'py' ? '' : '<label class="bn-nota">' + (PAR.per === 'mes' ? 'Mes' : 'Hasta') + ' <select id="par-mes">' + meses.map(function (x) { return '<option value="' + x + '"' + (x === m ? ' selected' : '') + '>' + MES[x] + ' ' + Y.cy + '</option>'; }).join('') + '</select></label>') +
       '<label class="bn-nota">Corte <select id="par-corte">' + [70, 80, 90].map(function (c) { return '<option' + (PAR.corte === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select> %</label>' +
-      '<button class="bn-btn" id="par-csv" type="button">⬇ CSV</button></div>' + paretoHTML({ Y: Y, m: m }) + '</div>';
+      '<button class="bn-btn" id="par-dir" type="button" style="background:#C8102E;color:#fff;border-color:#C8102E">📊 Reporte para Dirección</button><button class="bn-btn" id="par-csv" type="button">⬇ CSV</button></div>' + paretoHTML({ Y: Y, m: m }) + '</div>';
     if (!root.__par) {
       root.__par = 1;
       root.addEventListener('change', function (ev) { var t = ev.target; if (t.id === 'par-per') PAR.per = t.value; else if (t.id === 'par-mes') PAR.m = +t.value; else if (t.id === 'par-corte') PAR.corte = +t.value; else return; renderPareto(); });
-      root.addEventListener('click', function (ev) { if (ev.target.id === 'par-csv') paretoCSV(); });
+      root.addEventListener('click', function (ev) { if (ev.target.id === 'par-csv') paretoCSV(); if (ev.target.id === 'par-dir') paretoDir(); });
     }
   }
   W.renderPareto = renderPareto;
