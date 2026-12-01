@@ -353,11 +353,16 @@
     for (i = 0; i < 3; i++) {
       h.push('<tr><td>' + esc(S.kpiA[i][0]) + '</td><td class="r">≥ ' + S.kpiA[i][1] + '%</td><td class="r bn-nota">—</td><td class="r">' + kin('a1', i, R.ms) + '</td><td class="r">' + kin('a2', i, R.ms) + '</td></tr>');
     }
-    h.push('</tbody></table></div><div style="margin:8px 0"><button class="bn-btn pri" id="bn-kpiemb" type="button">⚡ Calcular Jefa de Embarques desde el Programador</button> <span class="bn-nota">Toma los embarques del mes, la báscula, las devoluciones, lo que reportan los vendedores y las salidas de Odoo cargadas en el Cuadre.</span><div id="bn-kpiemb-det"></div></div><div class="bn-nota">Captura el resultado del mes (%) de cada indicador con lo que sale de Odoo y de la bitácora de redes. Sin datos completos, el factor es el de 1 o 0 indicadores.</div><div class="bn-grid">');
+    h.push('</tbody></table></div><div class="bn-nota">Escribe el % y presiona Enter o cambia de campo; el factor se recalcula al terminar.</div><div style="margin:8px 0"><button class="bn-btn pri" id="bn-kpiemb" type="button">⚡ Calcular Jefa de Embarques desde el Programador</button> <span class="bn-nota">Toma los embarques del mes, la báscula, las devoluciones, lo que reportan los vendedores y las salidas de Odoo cargadas en el Cuadre.</span><div id="bn-kpiemb-det"></div></div><div class="bn-nota">Captura el resultado del mes (%) de cada indicador con lo que sale de Odoo y de la bitácora de redes. Sin datos completos, el factor es el de 1 o 0 indicadores.</div><div class="bn-grid">');
     R.personas.filter(function (p) { return p.rol === 'soporte'; }).forEach(function (p) {
       h.push('<div class="bn-card"><div class="hd"><b>' + esc(p.nombre) + '</b><span class="bn-tag ' + (p.kpi.ok >= 3 ? 'ok' : 'no') + '">' + p.kpi.ok + ' de 3 · factor ' + Math.round(p.factor * 100) + '%</span></div><div class="pay">' + $$(p.total) + '</div>' + conceptos(p) + '</div>');
     });
     h.push('</div></div>');
+    // Pareto de clientes
+    h.push('<div class="bn-sec"><h3>Pareto de clientes <small>¿Qué clientes hacen el ' + PAR.corte + ' % del volumen?</small></h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
+      '<select id="bn-parper"><option value="mes"' + (PAR.per === 'mes' ? ' selected' : '') + '>' + MES[m] + ' ' + Y.cy + '</option><option value="ytd"' + (PAR.per === 'ytd' ? ' selected' : '') + '>Acumulado Ene–' + MES[m] + ' ' + Y.cy + '</option><option value="py"' + (PAR.per === 'py' ? ' selected' : '') + '>Año ' + Y.py + ' completo</option></select>' +
+      '<label class="bn-nota">Corte <select id="bn-parcorte">' + [70, 80, 90].map(function (c) { return '<option' + (PAR.corte === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select> %</label>' +
+      '<button class="bn-btn" id="bn-parcsv" type="button">⬇ CSV</button></div>' + paretoHTML({ Y: Y, m: m }) + '</div>');
     // clientes nuevos: seguimiento con filtro (en seguimiento / cerrados con pago / cerrados sin pago / no aplica)
     var _nd = S.nuevosDesde || DEF.nuevosDesde, _maxM = absM(Y.cy, Math.max.apply(null, meses));
     var _L = R.nuevos.map(function (c) { var st0 = mesState(mk(c.y, c.f)).nuevos[c.nombre] || {}; return { c: c, st0: st0, e: estadoNuevo(c, Y, st0, _maxM) }; });
@@ -399,7 +404,7 @@
     return '<div class="bn-con">' + p.conceptos.map(function (x) { return '<div><span>' + esc(x[0]) + '</span><span>' + $$(x[1]) + '</span></div>'; }).join('') + '</div>';
   }
   function kin(id, i, ms) {
-    var v = (ms.kpi[id] || [])[i]; return '<input type="number" step="0.1" min="0" max="100" placeholder="%" data-kpi="' + id + '" data-i="' + i + '" value="' + (v === '' || v == null ? '' : v) + '">';
+    var v = (ms.kpi[id] || [])[i]; return '<input type="text" inputmode="decimal" autocomplete="off" placeholder="%" style="width:84px;text-align:right" data-kpi="' + id + '" data-i="' + i + '" value="' + (v === '' || v == null ? '' : v) + '">';
   }
   function parametrosHTML(Y) {
     var vend = {}; Y.rows.forEach(function (r) { vend[r.vend || 'SIN DATOS'] = 1; });
@@ -434,7 +439,7 @@
       if (d.simn != null) { if (t.value === '') return; SIM[d.simn] = r2(n(t.value)); return later(); }
       if (d.simdr != null) { SIMD[d.simdr] = Math.round(n(t.value)); var n2 = root.querySelector('[data-simdn="' + d.simdr + '"]'); if (n2) n2.value = Math.round(n(t.value)); return later(); }
       if (d.simdn != null) { if (t.value === '') return; SIMD[d.simdn] = Math.round(n(t.value)); return later(); }
-      if (d.kpi != null) { var R = W.__bnUltimo; if (!R) return; var ms = mesState(R.R.key); ms.kpi[d.kpi][+d.i] = t.value === '' ? '' : n(t.value); save(); return later(); }
+      if (d.kpi != null) return;   // se guarda al salir del campo o con Enter (evento change): escribir ya no mueve los números
       if (d.par != null) { S[d.par] = n(t.value); save(); return later(); }
       if (d.dt != null) { S.dTiers[+d.dt][+d.k] = n(t.value); save(); return later(); }
       if (d.ct != null) { S.cTiers[+d.ct][+d.k] = n(t.value); save(); return later(); }
@@ -450,6 +455,9 @@
       if (d.esq != null) { S.esquema[d.esq] = t.value; save(); return render(); }
       if (d.canal != null && R) { var ms = mesState(d.k); ms.nuevos[d.canal] = Object.assign(ms.nuevos[d.canal] || {}, { canal: t.value }); save(); return render(); }
       if (t.id === 'bn-fnuevos') { S.filtroNuevos = t.value; save(); return render(); }
+      if (d.kpi != null && R) { var msk = mesState(R.R.key), vt = String(t.value).replace(',', '.').replace(/[^\d.]/g, ''); var vk = vt === '' ? '' : Math.max(0, Math.min(100, Math.round(n(vt) * 10) / 10)); msk.kpi[d.kpi][+d.i] = vk; save(); return render(); }
+      if (t.id === 'bn-parper') { PAR.per = t.value; return render(); }
+      if (t.id === 'bn-parcorte') { PAR.corte = +t.value; return render(); }
       if (t.id === 'bn-kpidoc') { S.kpiDocOdoo = t.checked; save(); return kpiEmbarques(); }
       if (d.pag != null && R) { var msp = mesState(d.k), o = msp.nuevos[d.cli] = Object.assign(msp.nuevos[d.cli] || {}, {}); o['pag' + d.pag] = t.checked; if (d.pag === '2' && t.checked) o.pag1 = true; save(); return render(); }
       if (d.valid != null && R) { var ms2 = mesState(d.k); ms2.nuevos[d.valid] = Object.assign(ms2.nuevos[d.valid] || {}, { excl: !t.checked }); save(); return render(); }
@@ -464,7 +472,37 @@
       if (t.id === 'bn-xls') return excel();
       if (t.id === 'bn-print') return imprimir();
       if (t.id === 'bn-kpiemb') return kpiEmbarques();
+      if (t.id === 'bn-parcsv') return paretoCSV();
     });
+  }
+  /* ---------- Pareto: clientes que hacen el 80 % del volumen ---------- */
+  var PAR = { per: 'mes', corte: 80 };
+  function paretoHTML(U) {
+    var Y = U.Y, m = U.m, meses = PAR.per === 'mes' ? [m] : PAR.per === 'ytd' ? Array.from({ length: m }, function (_, i) { return i + 1; }) : null;
+    var L = Y.rows.map(function (r) { var q = 0; if (meses) meses.forEach(function (k) { q += (r.curM && r.curM[k - 1]) || 0; }); else { for (var k = 0; k < 12; k++) q += (r.priorM && r.priorM[k]) || 0; } return { n: r.nombre, v: r.vend || '', q: q }; })
+      .filter(function (x) { return x.q > 0; }).sort(function (a, b) { return b.q - a.q; });
+    var T = L.reduce(function (a, x) { return a + x.q; }, 0); if (!T) return '<div class="bn-nota">Sin venta en el periodo.</div>';
+    var acc = 0, nCorte = 0; L.forEach(function (x, i) { var antes = acc; acc += x.q; x.p = x.q / T * 100; x.a = acc / T * 100; x.top = antes < T * PAR.corte / 100; if (x.top) nCorte = i + 1; });
+    var top = L.slice(0, nCorte), qTop = top.reduce(function (a, x) { return a + x.q; }, 0);
+    var porV = {}; top.forEach(function (x) { var o = porV[x.v || 'SIN VENDEDOR'] = porV[x.v || 'SIN VENDEDOR'] || { n: 0, q: 0 }; o.n++; o.q += x.q; });
+    var perTxt = PAR.per === 'mes' ? MES[m] + ' ' + Y.cy : PAR.per === 'ytd' ? 'Ene–' + MES[m] + ' ' + Y.cy : 'Año ' + Y.py;
+    var h = '<div class="bn-kpis">' +
+      '<div class="bn-k tot"><span>Clientes que hacen el ' + PAR.corte + ' %</span><b>' + nCorte + ' de ' + L.length + '</b></div>' +
+      '<div class="bn-k"><span>% de la cartera activa</span><b>' + (Math.round(nCorte / L.length * 1000) / 10) + ' %</b></div>' +
+      '<div class="bn-k"><span>Sacos de esos clientes</span><b>' + ent(qTop) + '</b></div>' +
+      '<div class="bn-k"><span>Sacos del periodo</span><b>' + ent(T) + '</b></div></div>';
+    h += '<div class="bn-nota">Por vendedor (clientes del ' + PAR.corte + ' %): ' + Object.keys(porV).sort(function (a, b) { return porV[b].q - porV[a].q; }).map(function (v) { return '<b>' + esc(v) + '</b> ' + porV[v].n + ' cl · ' + ent(porV[v].q); }).join(' · ') + '</div>';
+    h += '<div class="bn-tbl" style="max-height:520px;overflow:auto"><table><thead><tr><th class="r">#</th><th>Cliente</th><th>Vendedor</th><th class="r">Sacos</th><th class="r">% del total</th><th class="r">Acumulado</th><th style="min-width:140px"></th></tr></thead><tbody>' +
+      L.map(function (x, i) { return '<tr style="' + (x.top ? 'font-weight:600' : 'opacity:.6') + (i === nCorte ? ';border-top:3px solid #DE0A14' : '') + '"><td class="r">' + (i + 1) + '</td><td>' + esc(x.n) + '</td><td>' + esc(x.v) + '</td><td class="r">' + ent(x.q) + '</td><td class="r">' + x.p.toFixed(1) + ' %</td><td class="r">' + x.a.toFixed(1) + ' %</td><td><div style="height:8px;border-radius:4px;background:' + (x.top ? '#DE0A14' : '#c9bfb4') + ';width:' + Math.max(2, x.p / L[0].p * 100) + '%"></div></td></tr>'; }).join('') + '</tbody></table></div>';
+    return '<div class="bn-nota">Periodo: <b>' + perTxt + '</b> · sacos de venta facturados (sin promociones). La línea roja marca dónde se alcanza el ' + PAR.corte + ' %.</div>' + h;
+  }
+  function paretoCSV() {
+    var U = W.__bnUltimo; if (!U) return; var Y = U.Y, m = U.m, meses = PAR.per === 'mes' ? [m] : PAR.per === 'ytd' ? Array.from({ length: m }, function (_, i) { return i + 1; }) : null;
+    var L = Y.rows.map(function (r) { var q = 0; if (meses) meses.forEach(function (k) { q += (r.curM && r.curM[k - 1]) || 0; }); else for (var k = 0; k < 12; k++) q += (r.priorM && r.priorM[k]) || 0; return [r.nombre, r.vend || '', q]; }).filter(function (x) { return x[2] > 0; }).sort(function (a, b) { return b[2] - a[2]; });
+    var T = L.reduce(function (a, x) { return a + x[2]; }, 0), acc = 0, rows = [['#', 'Cliente', 'Vendedor', 'Sacos', '% del total', 'Acumulado %', 'En el ' + PAR.corte + ' %']];
+    L.forEach(function (x, i) { var antes = acc; acc += x[2]; rows.push([i + 1, x[0], x[1], x[2], (x[2] / T * 100).toFixed(2), (acc / T * 100).toFixed(2), antes < T * PAR.corte / 100 ? 'SI' : '']); });
+    var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+    var a = D.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'pareto_clientes_' + PAR.per + '.csv'; D.body.appendChild(a); a.click(); a.remove();
   }
   /* ---------- Indicadores de la Jefa de Embarques, automáticos desde el Programador ----------
      1) En fecha comprometida: se cargó el día programado o antes (fecha de carga ≤ fecha programada).
