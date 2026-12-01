@@ -61,7 +61,7 @@
       var N = Math.min(L.length, Math.max(nA + 8, 30)), W0 = 1000, H = 300, pl = 54, pr = 46, pt = 16, pb = 92, w = W0 - pl - pr, h = H - pt - pb, bw = w / N, mx = L[0].q;
       var s = '<svg viewBox="0 0 ' + W0 + ' ' + H + '" class="svg">';
       for (var g = 0; g <= 4; g++) { var y = pt + h - h * g / 4; s += '<line x1="' + pl + '" x2="' + (W0 - pr) + '" y1="' + y + '" y2="' + y + '" class="grid"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" class="ax" text-anchor="end">' + ent(mx * g / 4) + '</text><text x="' + (W0 - pr + 6) + '" y="' + (y + 4) + '" class="ax">' + (g * 25) + '%</text>'; }
-      var yc = pt + h - h * ST.corte / 100; s += '<line x1="' + pl + '" x2="' + (W0 - pr) + '" y1="' + yc + '" y2="' + yc + '" class="corte"/><text x="' + (W0 - pr - 4) + '" y="' + (yc - 5) + '" text-anchor="end" class="corteT">' + ST.corte + ' %</text>';
+      var yc = pt + h - h * ST.corte / 100; s += '<line x1="' + pl + '" x2="' + (W0 - pr) + '" y1="' + yc + '" y2="' + yc + '" class="corte"/><text x="' + (pl + 6) + '" y="' + (yc - 5) + '" class="corteT">Corte ' + ST.corte + ' %</text>';
       var pts = [];
       for (var i = 0; i < N; i++) {
         var x = L[i], bh = x.q / mx * h, bx = pl + i * bw;
