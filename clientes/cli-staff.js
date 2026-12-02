@@ -199,7 +199,7 @@
   function pendientesDe(bd) {
     if (!bd) return 0; var r = bd.yo.rol, c = bd.cont || {};
     if (r === 'vendedor') return c.enviado || 0;
-    if (r === 'admin') return (c.confirmado || 0) + (bd.pendientesRegistro || 0);
+    if (r === 'admin') return c.confirmado || 0;
     if (r === 'gerencia') return (c.enviado || 0) + (c.confirmado || 0) + (bd.pendientesRegistro || 0) + (bd.mensajesSinLeer || 0);
     return 0;
   }
@@ -242,8 +242,8 @@
   function escTecla(e) { if (e.key === 'Escape') cerrar(); }
   function cerrar() { S.abierto = false; var v = $('#clis-velo'); if (v) v.remove(); D.removeEventListener('keydown', escTecla); }
   function tabsDe(rol) {
-    var t = [['pedidos', 'Pedidos'], ['registros', 'Registros']];
-    if (rol === 'gerencia') t.push(['mensajes', 'Mensajes']);
+    var t = [['pedidos', 'Pedidos']];
+    if (rol === 'gerencia') t.push(['registros', 'Registros'], ['mensajes', 'Mensajes']);   // datos de clientes y altas: solo Gerencia
     if (rol === 'programacion' || rol === 'gerencia') t.push(['fletes', 'Fletes y precios']);
     if (rol === 'programacion' || rol === 'progmaster') t = [['fletes', 'Fletes y precios'], ['pedidos', 'Pedidos']];
     t.splice(1, 0, ['productos', 'Productos']);
@@ -313,7 +313,7 @@
     if (p.motivo) h += '<div class="clis-aviso r"><b>Motivo:</b> ' + esc(p.motivo) + '</div>';
     // contacto
     var tel = p.telContacto || p.tel;
-    h += '<div class="clis-fila"><a class="clis-btn sec" href="tel:' + esc(tel) + '">📞 ' + esc(tel) + '</a><a class="clis-btn wa" target="_blank" rel="noopener" href="' + wa(tel, 'Hola ' + (p.contacto || '').split(' ')[0] + ', te llamo de Los 19 Hermanos por tu prepedido ' + p.folio + '.') + '">WhatsApp al cliente</a></div>';
+    if (tel) h += '<div class="clis-fila"><a class="clis-btn sec" href="tel:' + esc(tel) + '">📞 ' + esc(tel) + '</a><a class="clis-btn wa" target="_blank" rel="noopener" href="' + wa(tel, 'Hola ' + (p.contacto || '').split(' ')[0] + ', te llamo de Los 19 Hermanos por tu prepedido ' + p.folio + '.') + '">WhatsApp al cliente</a></div>';
     // acciones
     if (editable) h += '<input data-nota placeholder="Nota interna (opcional)" style="width:100%"><div class="clis-fila"><button class="clis-btn ok" data-acc="confirmar">✓ Ya lo validé por teléfono · Confirmar</button><button class="clis-btn sec" data-acc="rechazar">Rechazar</button></div>';
     if (p.estado === 'confirmado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><button class="clis-btn sec" data-acc="copiarOdoo">📋 Copiar datos para Odoo</button><span class="clis-mini">Cliente, códigos de producto, sacos, toneladas y entrega, listos para capturar.</span></div>';
@@ -397,7 +397,7 @@
 
   /* ================= REGISTROS ================= */
   function vRegistros(c) {
-    var rol = S.bandeja.yo.rol, puede = rol === 'admin' || rol === 'gerencia';
+    var rol = S.bandeja.yo.rol, puede = rol === 'gerencia';
     c.innerHTML = '<div class="clis-entre"><div class="clis-chips"><button data-r="0" aria-pressed="' + !S.regTodos + '">Por validar</button><button data-r="1" aria-pressed="' + !!S.regTodos + '">Todos los clientes con app</button></div></div><div id="clis-regs" class="clis-mut">Cargando…</div>';
     $$('[data-r]', c).forEach(function (b) { b.onclick = function () { S.regTodos = b.dataset.r === '1'; vRegistros(c); }; });
     api('staff', 'registros', { todos: !!S.regTodos }).then(function (r) {

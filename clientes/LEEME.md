@@ -91,6 +91,11 @@ La página ya está publicada en GitHub. Para que el servidor **guarde** la elec
 2. Despliega: `firebase deploy --only functions:cliApi`
 Mientras no se despliegue, la app funciona igual que antes: el cliente ve las casillas, pero la elección no se guarda.
 
+### Actualización · privacidad por rol (02-dic-2026)
+Solo **Gerencia** ve y da de alta clientes (registros, vincular, suspender) y recibe teléfonos, dirección y ubicación GPS. El vendedor ve el teléfono de **sus** clientes (sin GPS ni dirección); Administración y Programación solo ven lo del pedido (cliente, productos, factura, entrega, remisión). El filtro está en el servidor: mientras no se despliegue, sigue la regla anterior.
+1. En Cloud Shell reemplaza `functions/cli-core.js` por el nuevo **`clientes/funciones/cli-core.js`**.
+2. Despliega: `firebase deploy --only functions:cliApi`
+
 ### Paso 5. Licencia
 En tu Panel de Licencia puedes agregar dos interruptores: **`clientes`** (la app de clientes) y **`clientes_personal`** (el panel del personal). Si no los agregas, heredan la licencia general, y «Apagar TODO» también los apaga.
 
