@@ -661,7 +661,7 @@
         if (!st || st.activo === false || (st.pinVer || 1) !== (ses.v || 1)) throw err('sin_sesion', 'Tu sesión terminó. Vuelve a entrar con tu PIN.', 401);
         var S = { u: ses.u, nombre: st.nombre, rol: st.rol, vk: st.vk || '' };
         var puede = function () { var r = Array.prototype.slice.call(arguments); if (r.indexOf(S.rol) < 0) throw err('permiso', 'Tu usuario no tiene permiso para esto.', 403); };
-        switch (accion) {
+        return Promise.resolve((function () { switch (accion) {
           case 'bandeja': return stBandeja(S, body);
           case 'pedido': return stPedido(S, body);
           case 'confirmar': puede('vendedor', 'admin', 'gerencia'); return stConfirmar(S, body);
@@ -670,11 +670,12 @@
           case 'editarRemision': puede('admin', 'gerencia'); return stEditarRemision(S, body);
           case 'liberarManual': puede('admin', 'gerencia', 'programacion', 'progmaster'); return stLiberarManual(S, body);
           case 'facturado': puede('admin', 'gerencia'); return stFacturado(S, body);
-          case 'registros': return stRegistros(S, body);
-          case 'buscarClientes': puede('admin', 'gerencia', 'vendedor'); return stBuscar(S, body);
-          case 'vincular': puede('admin', 'gerencia'); return stVincular(S, body);
-          case 'listaClientes': puede('admin', 'gerencia'); return stListaClientes(S, body);
-          case 'estadoUsuario': puede('admin', 'gerencia'); return stEstadoUsuario(S, body);
+          // Datos de clientes, altas y suspensiones: solo Gerencia
+          case 'registros': puede('gerencia'); return stRegistros(S, body);
+          case 'buscarClientes': puede('gerencia', 'progmaster', 'programacion'); return stBuscar(S, body);
+          case 'vincular': puede('gerencia'); return stVincular(S, body);
+          case 'listaClientes': puede('gerencia'); return stListaClientes(S, body);
+          case 'estadoUsuario': puede('gerencia'); return stEstadoUsuario(S, body);
           case 'mensajes': puede('gerencia'); return stMensajes(S, body);
           case 'responder': puede('gerencia'); return stResponder(S, body);
           // Fletes y precios: el superusuario de programación (rol programacion) solo edita km, casetas,
@@ -689,8 +690,23 @@
           case 'disponible': puede('gerencia', 'progmaster'); return stDisponible(S, body);
           case 'erpOrden': puede('admin', 'gerencia'); return g('erp/salida/' + clip(body.id, 40));
           default: throw err('accion', 'Acción no válida');
-        }
+        } })()).then(function (r) { return reservado(S, r); });
       });
+    }
+    // Datos críticos del cliente (teléfonos, dirección y ubicación GPS) solo los ve Gerencia.
+    // El vendedor conserva el teléfono de SUS clientes (los llama para confirmar); nadie más lo recibe.
+    function reservado(S, r) {
+      if (S.rol === 'gerencia' || r == null || typeof r !== 'object') return r;
+      var x = JSON.parse(JSON.stringify(r)), tel = S.rol === 'vendedor';
+      (function limpia(o) {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) { o.forEach(limpia); return; }
+        if (o.negocio && typeof o.negocio === 'object') o.negocio = { nombre: o.negocio.nombre || '' };
+        if (o.entrega && typeof o.entrega === 'object') { delete o.entrega.direccion; delete o.entrega.lat; delete o.entrega.lng; }
+        if (!tel) { delete o.tel; delete o.telContacto; }
+        Object.keys(o).forEach(function (k) { if (k !== 'yo') limpia(o[k]); });
+      })(x);
+      return x;
     }
     function verPedido(S, p) {
       if (!p) return false;
@@ -716,7 +732,7 @@
         var pend = a[1] || {};
         var cont = { enviado: 0, confirmado: 0, fincado: 0, liberado: 0 };
         peds.forEach(function (p) { if (cont[p.estado] != null) cont[p.estado]++; });
-        return { yo: S, roles: ROLES, pedidos: peds.map(function (p) { var x = Object.assign({}, p); delete x.snap; return x; }), cont: cont, pendientesRegistro: Object.keys(pend).length, mensajesSinLeer: Object.keys(a[2] || {}).length, waAdmin: a[3].waAdmin || '', ts: now() };
+        return { yo: S, roles: ROLES, pedidos: peds.map(function (p) { var x = Object.assign({}, p); delete x.snap; return x; }), cont: cont, pendientesRegistro: S.rol === 'gerencia' ? Object.keys(pend).length : 0, mensajesSinLeer: Object.keys(a[2] || {}).length, waAdmin: a[3].waAdmin || '', ts: now() };
       });
     }
     function cargaPedido(S, id) {

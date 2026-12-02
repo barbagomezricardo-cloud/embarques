@@ -17,11 +17,14 @@ const cli = { uid: 'u1', tel: '+523311112222' };
   const vend = (await D.api('login', '', { usuario: 'DEMO', pin: '123456' })).token;
   const adm = (await D.api('login', '', { usuario: 'ADMINISTRACION', pin: '123456' })).token;
   const ger = (await D.api('login', '', { usuario: 'GERENCIA', pin: '123456' })).token;
-  let regs = await D.api('staff', 'registros', {}, { sesion: adm });
+  // datos de clientes y altas: solo Gerencia
+  for (const t of [adm, vend]) { await assert.rejects(D.api('staff', 'registros', {}, { sesion: t }), (e) => /permiso/.test(e.error || e.message)); await assert.rejects(D.api('staff', 'vincular', { uid: 'u1', skanName: 'X', vk: 'VENDEDORDEMO' }, { sesion: t }), (e) => /permiso/.test(e.error || e.message)); await assert.rejects(D.api('staff', 'estadoUsuario', { uid: 'u1', estado: 'suspendido' }, { sesion: t }), (e) => /permiso/.test(e.error || e.message)); }
+  let regs = await D.api('staff', 'registros', {}, { sesion: ger });
+  assert.ok(regs.registros[0].negocio.lat && regs.registros[0].tel, 'gerencia ve todo');
   assert.equal(regs.registros.length, 1); assert.ok(regs.registros[0].sugerencias.length >= 1, 'sugiere por teléfono');
   console.log('sugerencia:', regs.registros[0].sugerencias[0]);
   await assert.rejects(D.api('staff', 'vincular', { uid: 'u1', skanName: 'X', vk: 'VENDEDORDEMO' }, { sesion: vend }), (e) => /permiso/.test(e.error || e.message));
-  await D.api('staff', 'vincular', { uid: 'u1', skanName: 'ABARROTES LA ESTRELLA (DEMO)', vk: 'VENDEDORDEMO' }, { sesion: adm });
+  await D.api('staff', 'vincular', { uid: 'u1', skanName: 'ABARROTES LA ESTRELLA (DEMO)', vk: 'VENDEDORDEMO' }, { sesion: ger });
   r = await D.api('cliente', 'yo', {}, cli);
   assert.equal(r.estado, 'activo'); assert.ok(r.avance.row.avg === 640); assert.ok(r.precios.mostrar); 
   const prod = r.precios.productos.find(p => p.code === '04MAS003');
@@ -37,6 +40,8 @@ const cli = { uid: 'u1', tel: '+523311112222' };
   const pid = r.pedido.id; console.log('folio', r.pedido.folio, r.pedido.totales, r.pedido.entregaLabel);
   assert.equal(r.pedido.items.length, 2);
   let b = await D.api('staff', 'bandeja', {}, { sesion: vend }); assert.equal(b.cont.enviado, 1);
+  { const pv = b.pedidos[0]; assert.ok(pv.tel, 'vendedor ve el tel de su cliente'); assert.ok(!pv.negocio || (!pv.negocio.lat && !pv.negocio.dir), 'vendedor sin GPS'); }
+  { const ba = await D.api('staff', 'bandeja', {}, { sesion: adm }); const pa = ba.pedidos[0]; assert.ok(!pa.tel && !pa.telContacto && (!pa.negocio || !pa.negocio.lat), 'administración sin datos críticos'); assert.equal(ba.pendientesRegistro, 0); const pg = (await D.api('staff', 'bandeja', {}, { sesion: ger })).pedidos[0]; assert.ok(pg.tel && pg.negocio.lat, 'gerencia ve todo'); console.log('privacidad por rol OK'); }
   await assert.rejects(D.api('staff', 'fincar', { id: pid, remision: 'S00123' }, { sesion: adm }), (e) => /confirmar/.test(e.error || e.message));
   { const pp = (await D.api('cliente', 'yo', {}, cli)).pedidos.find(x => x.id === pid); assert.equal(pp.reqFactura, 'parcial', 'factura parcial'); assert.equal(pp.items.find(i => i.code === '04MAS001').conFactura, false); }
   await D.api('staff', 'confirmar', { id: pid, items: [{ code: '04MAS003', piezas: 100, conFactura: true }, { code: '04MAS001', piezas: 20, conFactura: true }] }, { sesion: vend });
@@ -92,8 +97,8 @@ const cli = { uid: 'u1', tel: '+523311112222' };
   // cliente sin cartera: administración no puede; gerencia sí (catálogo o nuevo)
   const c3 = { uid: 'u3', tel: '+523900000003' };
   await D.api('cliente', 'registrar', { nombre: 'Pedro Nuevo Ruiz', razonSocial: 'Forrajes El Nuevo', negocio: { dir: 'Calle Uno 123, Centro' } }, c3);
-  await assert.rejects(D.api('staff', 'vincular', { uid: 'u3', modo: 'catalogo', catKey: 'FORRAJERAELMEZQUITEDEMO' }, { sesion: adm }), (e) => /master/.test(e.error));
-  const LC = await D.api('staff', 'listaClientes', {}, { sesion: adm }); assert.ok(LC.cartera.length >= 2 && LC.catalogo.length === 0);
+  await assert.rejects(D.api('staff', 'vincular', { uid: 'u3', modo: 'catalogo', catKey: 'FORRAJERAELMEZQUITEDEMO' }, { sesion: adm }), (e) => /permiso/.test(e.error));
+  await assert.rejects(D.api('staff', 'listaClientes', {}, { sesion: adm }), (e) => /permiso/.test(e.error));
   const LG = await D.api('staff', 'listaClientes', {}, { sesion: ger }); assert.ok(LG.vendedores.length >= 1);
   await D.api('staff', 'vincular', { uid: 'u3', modo: 'nuevo', vk: '' }, { sesion: ger });
   let y3 = await D.api('cliente', 'yo', {}, c3); assert.equal(y3.estado, 'activo'); assert.equal(y3.avance, null);
