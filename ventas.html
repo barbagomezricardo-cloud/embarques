@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="seguridad-19h.js"></script>
-<script src="bonos-19h.js?v=20261201e"></script>
+<script src="bonos-19h.js?v=20261202a"></script>
 <script src="pareto-dir.js?v=20261201e"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -5734,8 +5734,15 @@ function renderGrafica(){
   if(!DATA.yoy)computeYoY(); const Y=DATA.yoy; const P=getVParams();
   const modeEl=document.getElementById('graf-mode'); const mode=modeEl?modeEl.value:'mes';
   const vendEl=document.getElementById('graf-vend'); const monthEl=document.getElementById('graf-month');
-  if(vendEl&&vendEl.options.length<=1){const vs=[...new Set(DATA.clients.map(c=>c.vendedor).filter(Boolean))].sort();vs.forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;vendEl.appendChild(o);});}
-  if(monthEl&&monthEl.options.length===0){DATA.meses.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=MES_NOM[m];monthEl.appendChild(o);});monthEl.value=DATA.meses[DATA.meses.length-1];}
+  // Las listas se rehacen cuando cambia el reporte cargado (antes se llenaban una sola vez y, al subir
+  // un reporte con un mes nuevo —p. ej. diciembre—, ese mes no aparecía para elegir).
+  const _sync=(el,vals,lab,fijas)=>{ if(!el)return false; const want=vals.map(String).join('|'); if(el.dataset.firma===want)return false;
+    const prev=el.value, eraUlt=el.dataset.firma?prev===el.dataset.firma.split('|').pop():true;
+    while(el.options.length>fijas)el.remove(fijas);
+    vals.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=lab(v);el.appendChild(o);});
+    el.dataset.firma=want; return {prev,eraUlt}; };
+  if(vendEl){const vs=[...new Set(DATA.clients.map(c=>c.vendedor).filter(Boolean))].sort();const r=_sync(vendEl,vs,v=>v,1);if(r)vendEl.value=vs.includes(r.prev)?r.prev:'';}
+  if(monthEl){const r=_sync(monthEl,DATA.meses,m=>MES_NOM[m],0);if(r){const last=DATA.meses[DATA.meses.length-1];monthEl.value=(!r.eraUlt&&DATA.meses.includes(+r.prev))?r.prev:last;}}
   const mw=document.getElementById('graf-month-wrap'); if(mw)mw.style.display=(mode==='dia')?'':'none';
   // ── Periodo (Desde/Hasta) para la comparación "a la fecha" de la vista Por mes ──
   // Por defecto el programa detecta solo los meses "completos" (>=40% del mes pico) y excluye
@@ -5746,8 +5753,8 @@ function renderGrafica(){
   // comportamiento de siempre; elegir un mes fijo (p.ej. Ago) recorta la comparación ahí.
   const rangeWrap=document.getElementById('graf-range-wrap'); if(rangeWrap)rangeWrap.style.display=(mode==='mes')?'':'none';
   const fromEl=document.getElementById('graf-from'), toEl=document.getElementById('graf-to');
-  if(fromEl&&fromEl.options.length===0){DATA.meses.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=MES_NOM[m];fromEl.appendChild(o);});fromEl.value=DATA.meses[0];}
-  if(toEl&&toEl.options.length===1){DATA.meses.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=MES_NOM[m];toEl.appendChild(o);});toEl.value='auto';}
+  if(fromEl){const r=_sync(fromEl,DATA.meses,m=>MES_NOM[m],0);if(r)fromEl.value=DATA.meses.includes(+r.prev)?r.prev:DATA.meses[0];}
+  if(toEl){const r=_sync(toEl,DATA.meses,m=>MES_NOM[m],1);if(r)toEl.value=(r.prev&&r.prev!=='auto'&&DATA.meses.includes(+r.prev))?r.prev:'auto';}
   // ── Unidad: sacos o toneladas ───────────────────────────────────────────────
   // La vista por día se queda en sacos: el reporte de Odoo trae el detalle diario
   // por cliente, no por producto, así que no hay forma de convertirlo a toneladas.
