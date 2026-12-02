@@ -337,7 +337,7 @@ var Auth = {
     if(DEMO){ ESTADO.pendienteSms = { tel:tel10 }; return Promise.resolve(); }
     if(FA) return new Promise(function(ok,ko){
       var h1, h2;
-      FA.addListener('phoneCodeSent', function(ev){ ESTADO.pendienteSms = { tel:tel10, vid:ev.verificationId }; ok(); }).then(function(h){ h1=h; });
+      FA.addListener('phoneCodeSent', function(ev){ ESTADO.pendienteSms = { tel:tel10, vid:ev.verificationId }; smsGuardar(ESTADO.pendienteSms); ok(); }).then(function(h){ h1=h; });
       FA.addListener('phoneVerificationFailed', function(ev){ ko({ code: ev && ev.message }); }).then(function(h){ h2=h; });
       FA.signInWithPhoneNumber({ phoneNumber:'+52'+tel10 }).catch(ko);
     });
@@ -348,7 +348,7 @@ var Auth = {
       if(viejo) viejo.parentNode.replaceChild(nuevo, viejo); else document.body.appendChild(nuevo);
       Auth.verif = new firebase.auth.RecaptchaVerifier('recaptcha', { size:'invisible' }, Auth.fb);
     }
-    return auth.signInWithPhoneNumber('+52'+tel10, Auth.verif).then(function(conf){ ESTADO.pendienteSms = { tel:tel10, conf:conf }; })
+    return auth.signInWithPhoneNumber('+52'+tel10, Auth.verif).then(function(conf){ ESTADO.pendienteSms = { tel:tel10, conf:conf, vid:conf.verificationId }; smsGuardar(ESTADO.pendienteSms); })
       .catch(function(e){ try{ Auth.verif.clear(); }catch(x){} Auth.verif=null; throw e; });
   },
   confirmar: function(codigo){
@@ -356,8 +356,10 @@ var Auth = {
       if(codigo !== '123456') return Promise.reject({ code:'auth/invalid-verification-code' });
       ESTADO.auth = { uid:'demo-'+ESTADO.pendienteSms.tel, tel:'+52'+ESTADO.pendienteSms.tel }; lsSet('cliDemoSesion', JSON.stringify(ESTADO.auth)); return Promise.resolve();
     }
-    if(FA) return FA.confirmVerificationCode({ verificationId:ESTADO.pendienteSms.vid, verificationCode:codigo }).then(function(r){ ESTADO.auth = { uid:r.user.uid, tel:r.user.phoneNumber }; });
-    return ESTADO.pendienteSms.conf.confirm(codigo).then(function(r){ ESTADO.auth = { uid:r.user.uid, tel:r.user.phoneNumber }; });
+    var P=ESTADO.pendienteSms, fin=function(r){ smsGuardar(null); ESTADO.auth = { uid:r.user.uid, tel:r.user.phoneNumber }; };
+    if(FA) return FA.confirmVerificationCode({ verificationId:P.vid, verificationCode:codigo }).then(fin);
+    if(P.conf) return P.conf.confirm(codigo).then(fin);
+    return firebase.auth(Auth.fb).signInWithCredential(firebase.auth.PhoneAuthProvider.credential(P.vid, codigo)).then(fin);
   },
   salir: function(){
     ESTADO.auth=null; ESTADO.yo=null; ESTADO.carrito={};
@@ -366,12 +368,14 @@ var Auth = {
     return firebase.auth(Auth.fb).signOut();
   }
 };
+function smsGuardar(p){ lsSet('cliSmsPend', p ? JSON.stringify({ tel:p.tel, vid:p.vid||'', ts:Date.now() }) : null); }
+function smsPendiente(){ try{ var p=JSON.parse(lsGet('cliSmsPend')||'null'); if(p && p.vid && Date.now()-p.ts < 10*60000) return { tel:p.tel, vid:p.vid, ts:p.ts }; }catch(e){} smsGuardar(null); return null; }
 function errSms(e){
   var c = e && e.code || '';
   if(c==='auth/invalid-phone-number') return 'El número no es válido. Escribe tus 10 dígitos.';
   if(c==='auth/too-many-requests') return 'Demasiados intentos. Espera unos minutos.';
-  if(c==='auth/invalid-verification-code') return 'El código no coincide. Revísalo e intenta de nuevo.';
-  if(c==='auth/code-expired') return 'El código venció. Pide uno nuevo.';
+  if(c==='auth/invalid-verification-code') return 'El código no coincide. Escribe el del último SMS que te llegó.';
+  if(c==='auth/code-expired'||c==='auth/session-expired'||c==='auth/missing-verification-id') return 'Ese código ya no sirve: venció o pediste otro después. Toca «Enviar código nuevo» y escribe el del último SMS que te llegue.';
   if(c==='auth/quota-exceeded') return 'No pudimos enviar el SMS en este momento. Intenta más tarde.';
   if(c==='auth/operation-not-allowed') return 'El envío de códigos por SMS no está disponible en este momento. Avísale a tu vendedor; lo resolvemos de inmediato.';
   if(c==='auth/captcha-check-failed'||c==='auth/invalid-app-credential'||c==='auth/missing-app-credential') return 'No pudimos completar la verificación de seguridad. Recarga la página e intenta de nuevo.';
@@ -387,7 +391,7 @@ function cargarCss(u){ if(document.querySelector('link[href="'+u+'"]')) return; 
 /* ---------------- arranque ---------------- */
 function arrancar(){
   var p = DEMO ? cargarScripts(['cli-core.js','cli-demo.js']) : Promise.resolve();
-  p.then(Auth.iniciar).then(function(a){ if(!a) return pantallaTel(); return cargarYo(); })
+  p.then(Auth.iniciar).then(function(a){ if(!a){ var sp=!DEMO&&smsPendiente(); if(sp){ ESTADO.pendienteSms=sp; return pantallaCodigo(); } return pantallaTel(); } return cargarYo(); })
    .catch(function(e){ pantallaError(e && e.error || 'No pudimos iniciar la app. Revisa tu internet.'); });
   if('serviceWorker' in navigator && !DEMO && !NAT){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
 }
@@ -440,16 +444,20 @@ function pantallaCodigo(){
     '<div class="logo" style="width:96px;height:96px"><img src="img/logo-petfood.png" alt=""></div>'+
     '<div><h1>Escribe el código</h1><p class="lede" style="margin-top:6px">Lo enviamos por SMS al <b>'+esc(tel.replace(/(\d{2})(\d{4})(\d{4})/,'$1 $2 $3'))+'</b>.</p></div>'+
     '<div class="card" style="display:grid;gap:12px"><input id="cod" class="in codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 dígitos" placeholder="······">'+
-    '<div class="err" id="e"></div><button class="btn full" id="ok">Entrar</button><button class="btn ghost" id="otro">Cambiar número</button></div>'
+    '<div class="err" id="e"></div><button class="btn full" id="ok">Entrar</button><button class="btn sec full" id="reenv" disabled>Enviar código nuevo</button><button class="btn ghost" id="otro">Cambiar número</button></div>'+
+    '<p class="pie">Puede tardar hasta un minuto en llegar. Si pides otro, usa siempre el <b>último</b> SMS: los anteriores dejan de servir.</p>'
   );
+  var rv=$('#reenv'), t0=(ESTADO.pendienteSms.ts||Date.now()), tick=function(){ if(!document.body.contains(rv)) return; var f=45-Math.floor((Date.now()-t0)/1000); if(f>0){ rv.disabled=true; rv.textContent='Enviar código nuevo ('+f+' s)'; setTimeout(tick,1000); } else { rv.disabled=false; rv.textContent='Enviar código nuevo'; } };
+  ESTADO.pendienteSms.ts=t0; tick();
+  rv.onclick=function(){ if(!DEMO&&!FA){ try{ Auth.verif&&Auth.verif.clear(); }catch(x){} Auth.verif=null; } rv.disabled=true; rv.textContent='Enviando…'; $('#e').textContent=''; Auth.enviarSms(tel).then(function(){ toast('Te enviamos un código nuevo. Usa ese.'); pantallaCodigo(); }).catch(function(e){ rv.disabled=false; rv.textContent='Enviar código nuevo'; $('#e').textContent=errSms(e); }); };
   var c=$('#cod'); c.focus();
   c.oninput=function(){ c.value=c.value.replace(/\D/g,'').slice(0,6); if(c.value.length===6) $('#ok').click(); };
   $('#ok').onclick=function(){
     if(c.value.length!==6){ $('#e').textContent='El código tiene 6 dígitos.'; return; }
     var b=this; b.disabled=true; b.textContent='Verificando…';
-    Auth.confirmar(c.value).then(function(){ return cargarYo(); }).catch(function(e){ b.disabled=false; b.textContent='Entrar'; $('#e').textContent=errSms(e); });
+    Auth.confirmar(c.value).then(function(){ return cargarYo(); }).catch(function(e){ b.disabled=false; b.textContent='Entrar'; c.value=''; $('#e').textContent=errSms(e); var ec=e&&e.code||''; if(/expired|missing-verification/.test(ec)){ ESTADO.pendienteSms.ts=0; rv.disabled=false; rv.textContent='Enviar código nuevo'; } });
   };
-  $('#otro').onclick=pantallaTel;
+  $('#otro').onclick=function(){ smsGuardar(null); pantallaTel(); };
 }
 
 /* ---------------- registro ---------------- */
