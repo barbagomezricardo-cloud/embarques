@@ -461,6 +461,7 @@ function pantallaCodigo(){
 }
 
 /* ---------------- registro ---------------- */
+var W_CP = {};   // catálogo de códigos postales ya descargado (por los 2 primeros dígitos)
 function pantallaRegistro(paso){
   paso = paso || 1; var R = ESTADO.reg;
   var pasos = '<div class="pasos-reg" aria-label="Paso '+paso+' de 2"><i class="on"></i><i class="'+(paso>1?'on':'')+'"></i></div>';
@@ -484,15 +485,24 @@ function pantallaRegistro(paso){
     return;
   }
   R.negocio = R.negocio || { modo:'gps' };
-  var N = R.negocio;
+  var N = R.negocio; if(N.modo==='manual') N.modo='gps';
   marcoAcceso(pasos+
     '<div><h1>Tu negocio</h1><p class="lede" style="margin-top:6px">Así sabemos a dónde entregarte y qué ruta te corresponde.</p></div>'+
     '<div class="card" style="display:grid;gap:14px">'+
     '<label class="campo">Nombre del negocio<input class="in" id="nn" value="'+esc(N.nombre||'')+'" placeholder="Ej. Forrajera San José"></label>'+
-    '<div class="campo" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:700;color:var(--tinta-2)">Ubicación</span>'+
-    '<div class="seg" style="--n:3" role="group" aria-label="Cómo registrar la ubicación"><button data-m="gps" aria-pressed="'+(N.modo==='gps')+'">Estoy aquí</button><button data-m="mapa" aria-pressed="'+(N.modo==='mapa')+'">Marcar en mapa</button><button data-m="manual" aria-pressed="'+(N.modo==='manual')+'">Solo dirección</button></div>'+
+    '<div class="campo" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:700;color:var(--tinta-2)">Ubicación del negocio <small style="font-weight:400">(para la entrega y la ruta)</small></span>'+
+    '<div class="seg" style="--n:2" role="group" aria-label="Cómo registrar la ubicación"><button data-m="gps" aria-pressed="'+(N.modo!=='mapa')+'">Estoy aquí</button><button data-m="mapa" aria-pressed="'+(N.modo==='mapa')+'">Marcar en mapa</button></div>'+
     '<div id="ubicCaja"></div></div>'+
-    '<label class="campo">Dirección <small>(calle, número, colonia, municipio)</small><textarea class="in" id="dir" rows="2" placeholder="Para la entrega">'+esc(N.dir||'')+'</textarea></label>'+
+    '<div class="eyebrow" style="margin-top:2px">Domicilio del negocio</div>'+
+    '<label class="campo">Código postal<input class="in" id="cp" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="'+esc(N.cp||'')+'" placeholder="5 dígitos"></label>'+
+    '<div class="mini" id="cpMsg"></div>'+
+    '<label class="campo">Estado<select class="in" id="est"><option value="">— escribe tu código postal —</option></select></label>'+
+    '<label class="campo">Municipio<select class="in" id="mun"><option value="">—</option></select></label>'+
+    '<label class="campo">Colonia<select class="in" id="col"><option value="">—</option></select></label>'+
+    '<label class="campo" id="colOtraW" style="display:none">Escribe tu colonia<input class="in" id="colOtra" value="'+esc(N.coloniaOtra||'')+'" placeholder="Nombre de la colonia"></label>'+
+    '<label class="campo">Calle<input class="in" id="calle" autocomplete="address-line1" value="'+esc(N.calle||'')+'" placeholder="Ej. Av. Hidalgo"></label>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end"><label class="campo">Núm. exterior<input class="in" id="nex" value="'+esc(N.numExt||'')+'" placeholder="Ej. 125"></label>'+
+    '<label class="campo">Núm. interior <small>(opcional)</small><input class="in" id="nin" value="'+esc(N.numInt||'')+'" placeholder="Ej. B"></label></div>'+
     '<label class="campo">Referencias <small>(opcional)</small><input class="in" id="ref" value="'+esc(N.ref||'')+'" placeholder="Ej. portón verde, frente a la plaza"></label>'+
     '<div class="err" id="e"></div><button class="btn full" id="env">Enviar registro</button><button class="btn ghost" id="atras">Regresar</button></div>');
   function pintaUbic(){
@@ -521,16 +531,35 @@ function pantallaRegistro(paso){
     }
   }
   pintaUbic();
+  // Domicilio con listas (Catálogo Nacional de Códigos Postales): el CP llena estado y municipio y da las colonias; así no hay errores de captura
+  var CPC = W_CP, sel = function(id, ops, val, fijo){ var e=$('#'+id); e.innerHTML=(ops.length===1&&fijo?'':'<option value="">— elige —</option>')+ops.map(function(o){ return '<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>'; }).join(''); e.disabled=!!fijo&&ops.length===1; if(ops.length===1&&fijo) e.value=ops[0]; };
+  function cpArchivo(p){ if(!CPC[p]) CPC[p]=fetch('cp/'+p+'.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }); return CPC[p]; }
+  function municipios(){ if(!CPC.mun) CPC.mun=fetch('cp/municipios.json').then(function(r){ return r.json(); }); return CPC.mun; }
+  function colonias(lista, val){ lista=lista.slice(); var otra = val && lista.indexOf(val)<0; $('#col').innerHTML='<option value="">— elige tu colonia —</option>'+lista.map(function(c){ return '<option'+(c===val?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+'<option value="__otra"'+(otra?' selected':'')+'>Mi colonia no aparece…</option>'; $('#colOtraW').style.display=otra?'':'none'; if(otra) $('#colOtra').value=val; }
+  function sinCp(msg){ $('#cpMsg').textContent=msg; municipios().then(function(M){ var est=Object.keys(M); sel('est', est, N.estado); var pinta=function(){ sel('mun', M[$('#est').value]||[], N.municipio); }; pinta(); $('#est').onchange=function(){ N.estado=$('#est').value; N.municipio=''; pinta(); }; $('#col').innerHTML='<option value="__otra" selected>Escribe tu colonia abajo</option>'; $('#colOtraW').style.display=''; }); }
+  function buscaCp(){
+    var cp=$('#cp').value.replace(/\D/g,'').slice(0,5); $('#cp').value=cp;
+    if(cp.length<5){ $('#cpMsg').textContent=''; return; }
+    $('#cpMsg').textContent='Buscando…';
+    cpArchivo(cp.slice(0,2)).then(function(T){ var d=T[cp]; if(!d) throw 0; $('#cpMsg').textContent=''; $('#est').onchange=null; sel('est',[d[0]],d[0],true); sel('mun',[d[1]],d[1],true); colonias(d[2], N.colonia); })
+      .catch(function(){ sinCp('No encontramos ese código postal. Revísalo, o elige estado y municipio y escribe tu colonia.'); });
+  }
+  $('#cp').oninput=function(){ if(this.value.replace(/\D/g,'').length===5) buscaCp(); };
+  $('#col').onchange=function(){ $('#colOtraW').style.display=this.value==='__otra'?'':'none'; };
+  if(N.cp) buscaCp();
   Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function(b){ b.onclick=function(){ N.modo=b.dataset.m; Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(x){ x.setAttribute('aria-pressed', x===b); }); pintaUbic(); }; });
   $('#atras').onclick=function(){ guarda(); pantallaRegistro(1); };
-  function guarda(){ N.nombre=$('#nn').value.trim(); N.dir=$('#dir').value.trim(); N.ref=$('#ref').value.trim(); }
+  function guarda(){ N.nombre=$('#nn').value.trim(); N.ref=$('#ref').value.trim(); N.cp=$('#cp').value.trim(); N.estado=$('#est').value; N.municipio=$('#mun').value;
+    N.coloniaOtra=$('#colOtra').value.trim(); N.colonia=$('#col').value==='__otra'?N.coloniaOtra:$('#col').value; N.calle=$('#calle').value.trim(); N.numExt=$('#nex').value.trim(); N.numInt=$('#nin').value.trim();
+    N.dir=[N.calle+' '+N.numExt+(N.numInt?' Int. '+N.numInt:''), N.colonia?'Col. '+N.colonia:'', N.municipio, N.estado, N.cp?'C.P. '+N.cp:''].filter(function(x){ return x&&x.trim(); }).join(', '); }
   $('#env').onclick=function(){
     guarda();
     var tieneUbic = N.lat!=null && N.modo!=='manual';
-    if(N.nombre.length<3){ $('#e').textContent='Escribe el nombre del negocio.'; return; }
-    if(N.dir.length<8){ $('#e').textContent='Escribe la dirección completa (calle, número, colonia, municipio).'; return; }
+    var falta = N.nombre.length<3?'el nombre del negocio':!/^\d{5}$/.test(N.cp)?'el código postal (5 dígitos)':!N.estado?'el estado':!N.municipio?'el municipio':(N.colonia||'').length<3?'la colonia':N.calle.length<3?'la calle':!N.numExt?'el número exterior':'';
+    if(!falta && !tieneUbic) falta='la ubicación del negocio: toca «Usar mi ubicación actual» estando en el negocio, o márcalo en el mapa';
+    if(falta){ $('#e').textContent='Falta '+falta+'.'; return; }
     var b=this; b.disabled=true; b.textContent='Enviando…';
-    var neg = { nombre:N.nombre, dir:N.dir, ref:N.ref, modo: tieneUbic ? (N.modoReal||N.modo) : 'manual', lat: tieneUbic?N.lat:null, lng: tieneUbic?N.lng:null, precision:N.precision||null };
+    var neg = { nombre:N.nombre, dir:N.dir, ref:N.ref, cp:N.cp, estado:N.estado, municipio:N.municipio, colonia:N.colonia, calle:N.calle, numExt:N.numExt, numInt:N.numInt, modo: tieneUbic ? (N.modoReal||N.modo) : 'manual', lat: tieneUbic?N.lat:null, lng: tieneUbic?N.lng:null, precision:N.precision||null };
     Net.llamar('registrar', { nombre:R.nombre, razonSocial:R.razonSocial, numCliente:R.numCliente, telContacto:R.telContacto, negocio:neg, plataforma:plataforma() })
       .then(function(){ ESTADO.reg={}; return cargarYo(); })
       .catch(function(e){ b.disabled=false; b.textContent='Enviar registro'; $('#e').textContent=e.error||'No se pudo enviar.'; });

@@ -9,7 +9,7 @@ const cli = { uid: 'u1', tel: '+523311112222' };
 (async () => {
   let r = await D.api('cliente', 'yo', {}, cli); assert.equal(r.estado, 'sin_registro');
   await assert.rejects(D.api('cliente', 'registrar', { nombre: 'Juan', razonSocial: 'X' }, cli));
-  r = await D.api('cliente', 'registrar', { nombre: 'Juan Pérez López', razonSocial: 'Abarrotes La Estrella', numCliente: '', negocio: { nombre: 'La Estrella', lat: 20.79, lng: -102.35, modo: 'gps' } }, cli);
+  r = await D.api('cliente', 'registrar', { nombre: 'Juan Pérez López', razonSocial: 'Abarrotes La Estrella', numCliente: '', negocio: { nombre: 'La Estrella', dir: 'Av. Hidalgo 12, Col. Centro, Jamay, Jalisco, C.P. 47900', cp: '47900', estado: 'Jalisco', municipio: 'Jamay', colonia: 'Jamay Centro', calle: 'Av. Hidalgo', numExt: '12', lat: 20.79, lng: -102.35, modo: 'gps' } }, cli);
   assert.equal(r.estado, 'pendiente');
   await assert.rejects(D.api('cliente', 'prepedido', { items: [] }, cli), (e) => /revisión/.test(e.error || e.message));
   // personal
@@ -96,7 +96,7 @@ const cli = { uid: 'u1', tel: '+523311112222' };
 
   // cliente sin cartera: administración no puede; gerencia sí (catálogo o nuevo)
   const c3 = { uid: 'u3', tel: '+523900000003' };
-  await D.api('cliente', 'registrar', { nombre: 'Pedro Nuevo Ruiz', razonSocial: 'Forrajes El Nuevo', negocio: { dir: 'Calle Uno 123, Centro' } }, c3);
+  await D.api('cliente', 'registrar', { nombre: 'Pedro Nuevo Ruiz', razonSocial: 'Forrajes El Nuevo', negocio: { dir: 'Calle Uno 123, Centro', lat: 20.6, lng: -103.3, modo: 'mapa' } }, c3);
   await assert.rejects(D.api('staff', 'vincular', { uid: 'u3', modo: 'catalogo', catKey: 'FORRAJERAELMEZQUITEDEMO' }, { sesion: adm }), (e) => /permiso/.test(e.error));
   await assert.rejects(D.api('staff', 'listaClientes', {}, { sesion: adm }), (e) => /permiso/.test(e.error));
   const LG = await D.api('staff', 'listaClientes', {}, { sesion: ger }); assert.ok(LG.vendedores.length >= 1);

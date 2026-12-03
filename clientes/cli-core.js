@@ -455,8 +455,9 @@
       var lat = num(ng.lat, NaN), lng = num(ng.lng, NaN);
       var tieneUbic = isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
       var dir = clip(ng.dir, 200);
-      if (!tieneUbic && dir.length < 8) throw err('datos', 'Marca la ubicación de tu negocio o escribe su dirección.');
-      var negocio = { nombre: clip(ng.nombre, 90), dir: dir, ref: clip(ng.ref, 160), lat: tieneUbic ? Math.round(lat * 1e6) / 1e6 : null, lng: tieneUbic ? Math.round(lng * 1e6) / 1e6 : null, modo: ['gps', 'mapa', 'manual'].indexOf(ng.modo) >= 0 ? ng.modo : 'manual', precision: num(ng.precision) ? Math.round(num(ng.precision)) : null };
+      if (!tieneUbic) throw err('datos', 'Marca la ubicación de tu negocio (estando ahí o en el mapa).');
+      if (dir.length < 8) throw err('datos', 'Escribe la dirección de tu negocio.');
+      var negocio = { nombre: clip(ng.nombre, 90), dir: dir, ref: clip(ng.ref, 160), cp: String(ng.cp || '').replace(/\D/g, '').slice(0, 5), estado: clip(ng.estado, 60), municipio: clip(ng.municipio, 90), colonia: clip(ng.colonia, 120), calle: clip(ng.calle, 120), numExt: clip(ng.numExt, 20), numInt: clip(ng.numInt, 20), lat: tieneUbic ? Math.round(lat * 1e6) / 1e6 : null, lng: tieneUbic ? Math.round(lng * 1e6) / 1e6 : null, modo: ['gps', 'mapa', 'manual'].indexOf(ng.modo) >= 0 ? ng.modo : 'manual', precision: num(ng.precision) ? Math.round(num(ng.precision)) : null };
       return rateLimit(ident.uid, 'registro', 8).then(function () {
         var t = now(); var tel = tel10(ident.tel);
         var reg = { uid: ident.uid, tel: tel, telContacto: telC, nombre: nombre, razonSocial: rs, numCliente: numCli, negocio: negocio, estado: 'pendiente', alta: (us && us.alta) || t, actualizado: t, plataforma: clip(b.plataforma, 20) };
@@ -742,6 +743,7 @@
     function stConfirmar(S, b) {
       return cargaPedido(S, b.id).then(function (p) {
         if (p.estado !== 'enviado') throw err('estado', 'Este pedido ya no está por confirmar (' + p.estado + ').');
+        if (p.vk && S.rol !== 'vendedor') throw err('permiso', 'Este prepedido lo confirma su vendedor (' + (p.vendedorNombre || p.vk) + '), que es quien llama al cliente.', 403);
         var extra = { confirmadoPor: S.nombre, confirmadoTs: now() };
         if (Array.isArray(b.items)) { // el vendedor ajusta cantidades acordadas por teléfono
           var porCode = {}; p.items.forEach(function (it) { porCode[it.code] = it; });
