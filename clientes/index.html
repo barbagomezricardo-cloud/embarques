@@ -485,13 +485,13 @@ function pantallaRegistro(paso){
     return;
   }
   R.negocio = R.negocio || { modo:'gps' };
-  var N = R.negocio;
+  var N = R.negocio; if(N.modo==='manual') N.modo='gps';
   marcoAcceso(pasos+
     '<div><h1>Tu negocio</h1><p class="lede" style="margin-top:6px">Así sabemos a dónde entregarte y qué ruta te corresponde.</p></div>'+
     '<div class="card" style="display:grid;gap:14px">'+
     '<label class="campo">Nombre del negocio<input class="in" id="nn" value="'+esc(N.nombre||'')+'" placeholder="Ej. Forrajera San José"></label>'+
-    '<div class="campo" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:700;color:var(--tinta-2)">Ubicación</span>'+
-    '<div class="seg" style="--n:3" role="group" aria-label="Cómo registrar la ubicación"><button data-m="gps" aria-pressed="'+(N.modo==='gps')+'">Estoy aquí</button><button data-m="mapa" aria-pressed="'+(N.modo==='mapa')+'">Marcar en mapa</button><button data-m="manual" aria-pressed="'+(N.modo==='manual')+'">Solo dirección</button></div>'+
+    '<div class="campo" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:700;color:var(--tinta-2)">Ubicación del negocio <small style="font-weight:400">(para la entrega y la ruta)</small></span>'+
+    '<div class="seg" style="--n:2" role="group" aria-label="Cómo registrar la ubicación"><button data-m="gps" aria-pressed="'+(N.modo!=='mapa')+'">Estoy aquí</button><button data-m="mapa" aria-pressed="'+(N.modo==='mapa')+'">Marcar en mapa</button></div>'+
     '<div id="ubicCaja"></div></div>'+
     '<div class="eyebrow" style="margin-top:2px">Domicilio del negocio</div>'+
     '<label class="campo">Código postal<input class="in" id="cp" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="'+esc(N.cp||'')+'" placeholder="5 dígitos"></label>'+
@@ -556,6 +556,7 @@ function pantallaRegistro(paso){
     guarda();
     var tieneUbic = N.lat!=null && N.modo!=='manual';
     var falta = N.nombre.length<3?'el nombre del negocio':!/^\d{5}$/.test(N.cp)?'el código postal (5 dígitos)':!N.estado?'el estado':!N.municipio?'el municipio':(N.colonia||'').length<3?'la colonia':N.calle.length<3?'la calle':!N.numExt?'el número exterior':'';
+    if(!falta && !tieneUbic) falta='la ubicación del negocio: toca «Usar mi ubicación actual» estando en el negocio, o márcalo en el mapa';
     if(falta){ $('#e').textContent='Falta '+falta+'.'; return; }
     var b=this; b.disabled=true; b.textContent='Enviando…';
     var neg = { nombre:N.nombre, dir:N.dir, ref:N.ref, cp:N.cp, estado:N.estado, municipio:N.municipio, colonia:N.colonia, calle:N.calle, numExt:N.numExt, numInt:N.numInt, modo: tieneUbic ? (N.modoReal||N.modo) : 'manual', lat: tieneUbic?N.lat:null, lng: tieneUbic?N.lng:null, precision:N.precision||null };

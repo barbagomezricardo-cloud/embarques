@@ -19,5 +19,5 @@ window.CLI_CFG = {
   waGerencia: "3921364253",
   // Correo para solicitudes de privacidad (derechos ARCO). Vacío = "con tu vendedor o la Gerencia Comercial".
   correoPrivacidad: "",
-  version: "1.1.2"
+  version: "1.1.3"
 };
