@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartel rifa posada</title>
+<link rel="icon" href="img/logo-petfood.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Public+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  /* VOICE invitación festiva · IDEA cartel de vidrio sobre aurora roja · PICTURE QR grande en tarjeta de vidrio
+     COLOUR rojo 19H + blanco + oro · TYPE Archivo 900 + Public Sans · LAYOUT carta vertical, centrado */
+  @page{size:letter portrait;margin:0}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#2b2f3a;font-family:"Public Sans",sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px 0 60px}
+  .acc{display:flex;gap:12px;align-items:center;margin-bottom:18px;color:#cbd2e4;font-size:13px}
+  .acc button{font:800 14px Archivo,sans-serif;padding:12px 22px;border-radius:999px;border:0;cursor:pointer;background:#fff;color:#A80810}
+  .hoja{width:8.5in;height:11in;position:relative;overflow:hidden;color:#fff;
+    background:
+      radial-gradient(60% 40% at 10% 5%,#ff3a43 0%,transparent 60%),
+      radial-gradient(55% 40% at 100% 18%,#ff7a3d 0%,transparent 60%),
+      radial-gradient(70% 45% at 80% 100%,#8d0614 0%,transparent 65%),
+      radial-gradient(50% 40% at 0% 95%,#c2125a 0%,transparent 60%),
+      linear-gradient(165deg,#DE0A14 0%,#A80810 45%,#5c040b 80%,#2a0206 100%)}
+  .copos{position:absolute;inset:0}
+  .cont{position:absolute;inset:.55in .55in .45in;display:flex;flex-direction:column;align-items:center;text-align:center}
+  .vid{background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07));border:1px solid rgba(255,255,255,.32);border-radius:.25in;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 .15in .4in rgba(40,0,6,.35)}
+  .sellos{display:flex}
+  .sellos span{width:.95in;height:.95in;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 3px rgba(255,255,255,.35),0 6px 16px rgba(40,0,6,.35)}
+  .sellos span+span{margin-left:-.18in}
+  .sellos img{width:.88in;height:.88in;object-fit:contain}
+  .k{margin-top:.18in;font:800 11.5pt Archivo,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.85)}
+  h1{font:900 60pt/.92 Archivo,sans-serif;letter-spacing:-.02em;margin-top:.08in}
+  h1 span{color:#FFD36B}
+  .sub{font:700 12.5pt/1.4 "Public Sans";color:rgba(255,255,255,.88);margin-top:.12in}
+  .qrcaja{margin-top:.24in;padding:.2in;border-radius:.32in}
+  .qr{width:3.3in;height:3.3in;background:#fff;border-radius:.18in;padding:.16in}
+  .qr img,.qr canvas{width:100%!important;height:100%!important;display:block}
+  .esc{margin-top:.12in;font:800 13pt Archivo}
+  .pasos{display:grid;grid-template-columns:repeat(4,1fr);gap:.1in;width:100%;margin-top:.2in}
+  .paso{padding:.11in .06in;border-radius:.16in}
+  .paso b{display:block;font:900 19pt/1 Archivo;color:#FFD36B}
+  .paso span{display:block;font:700 9pt/1.3 "Public Sans";margin-top:.04in}
+  .niv{display:grid;grid-template-columns:repeat(3,1fr);gap:.1in;width:100%;margin-top:.14in}
+  .n{border-radius:.16in;padding:.12in .08in;color:#2b1400}
+  .n.o{background:linear-gradient(160deg,#fff0bf,#FFD36B 55%,#E9A93A)} .n.p{background:linear-gradient(160deg,#fff,#E6EBF2 55%,#9EA9BB)} .n.b{background:linear-gradient(160deg,#ffd9bd,#F0A673 55%,#B4632F)}
+  .n t{display:block;font:900 15pt/1 Archivo} .n h{display:block;font:800 9.5pt "Public Sans";margin-top:.04in} .n d{display:block;font:600 8.3pt/1.3 "Public Sans";opacity:.85;margin-top:.02in}
+  .pie{margin-top:auto;font:700 9pt/1.5 "Public Sans";color:rgba(255,255,255,.85)}
+  .pie b{color:#fff}
+  @media print{body{background:none;padding:0}.acc{display:none}}
+</style>
+</head>
+<body>
+<div class="acc"><button onclick="window.print()">Imprimir o guardar PDF</button><span>Tamaño carta · activa “Gráficos de fondo” al imprimir.</span></div>
+<div class="hoja">
+  <svg class="copos" id="copos" viewBox="0 0 850 1100" preserveAspectRatio="none"></svg>
+  <div class="cont">
+    <div class="sellos"><span><img src="img/logo-19h.png" alt="Los 19 Hermanos"></span><span><img src="img/logo-petfood.png" alt="División Pet Food"></span></div>
+    <div class="k">Posada Navideña 2026 · Rifa</div>
+    <h1>Tu regalo<br><span>te espera</span></h1>
+    <p class="sub">Sábado 5 de diciembre · Escanea, abre tu regalo y búscate en la pantalla</p>
+    <div class="vid qrcaja"><div class="qr" id="qr"></div></div>
+    <p class="esc">Abre la cámara de tu celular y escanea</p>
+    <div class="pasos">
+      <div class="vid paso"><b>1</b><span>Escanea el QR</span></div>
+      <div class="vid paso"><b>2</b><span>Número de empleado y celular</span></div>
+      <div class="vid paso"><b>3</b><span>Código de la pantalla</span></div>
+      <div class="vid paso"><b>4</b><span>¡Abre tu regalo!</span></div>
+    </div>
+    <div class="niv">
+      <div class="n o"><t>Oro</t><h>1:00 a 3:00 pm</h><d>Bendición de la planta y misa</d></div>
+      <div class="n p"><t>Plata</t><h>3:00 pm en adelante</h><d>Durante la posada</d></div>
+      <div class="n b"><t>Bronce</t><h>Hasta el lunes 7 de dic.</h><d>Para quien no pudo asistir</d></div>
+    </div>
+    <p class="pie"><b>Llega temprano: entre más pronto, mejor el premio.</b><br>Un registro por colaborador · Recoge tu premio con tu folio y gafete o INE</p>
+  </div>
+</div>
+<script src="comun.js"></script>
+<script>
+{
+if (window.QRCode) new QRCode(document.getElementById('qr'), { text: RIFA.URL_REGISTRO, width: 600, height: 600, colorDark: '#A80810', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280; let g = '';
+for (let i = 0; i < 90; i++) { g += `<circle cx="${rnd() * 850}" cy="${rnd() * 1100}" r="${rnd() * 2.6 + .8}" fill="#fff" opacity="${(.2 + rnd() * .45).toFixed(2)}"/>`; }
+document.getElementById('copos').innerHTML = g;
+}
+</script>
+</body>
+</html>

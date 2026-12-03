@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control de la rifa</title>
+<link rel="icon" href="img/logo-petfood.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="comun.css">
+<style>
+  /* VOICE panel de control sobrio · IDEA consola de vidrio estilo CleanMyMac · PICTURE tarjetas de métricas + tablas
+     COLOUR aurora roja 19H, vidrio blanco · TYPE Archivo + Public Sans · LAYOUT barra lateral de secciones + contenido */
+  .app{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .tabs{display:flex;gap:6px;padding:6px;margin:20px 0;border-radius:999px;overflow-x:auto}
+  .tabs button{flex:none;border:0;border-radius:999px;padding:10px 18px;font:800 14px var(--fd);color:#fff;background:transparent;cursor:pointer;min-height:44px}
+  .tabs button[aria-pressed=true]{background:#fff;color:var(--rojo-o)}
+  .sec{padding:22px;margin-bottom:18px}
+  h2{font:900 24px/1.1 var(--fd);margin-bottom:6px}
+  h3{font:800 16px var(--fd);margin:18px 0 8px}
+  .sub{color:var(--t2);font-size:14.5px;line-height:1.5}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+  .kpi{padding:16px 18px;border-radius:20px}
+  .kpi small{display:block;font:700 12px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
+  .kpi b{display:block;font:900 32px/1.1 var(--fd);margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi span{font-size:13px;color:var(--t2)}
+  .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .campo input,.campo select{font:700 16px var(--f);letter-spacing:0;text-align:left;padding:12px 14px}
+  .campo select option{color:#281E12}
+  textarea{width:100%;min-height:180px;font:14px/1.5 ui-monospace,Menlo,monospace;color:#fff;background:rgba(40,0,6,.3);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:14px;outline:none}
+  .seg{display:inline-flex;padding:4px;border-radius:999px;background:rgba(40,0,6,.3);border:1px solid rgba(255,255,255,.22)}
+  .seg button{border:0;border-radius:999px;padding:10px 18px;font:800 14px var(--fd);background:transparent;color:#fff;cursor:pointer;min-height:42px}
+  .seg button[aria-pressed=true]{background:#fff;color:var(--rojo-o)}
+  .tabla{overflow-x:auto;margin-top:12px;border-radius:16px;border:1px solid rgba(255,255,255,.18)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.12);white-space:nowrap}
+  th{font:700 12px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--t3);background:rgba(40,0,6,.25)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td input,td select{width:100%;min-width:70px;font:600 14px var(--f);color:#fff;background:rgba(40,0,6,.3);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:8px 10px}
+  td select option{color:#281E12}
+  input[type=checkbox]{width:22px;height:22px;accent-color:#fff}
+  .ok{color:#b8ffcf} .mal{color:#ffc2c2}
+  .links a{color:#fff;font-weight:700;word-break:break-all}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;padding:12px 20px;border-radius:999px;background:#fff;color:var(--rojo-o);font:800 14px var(--fd);box-shadow:0 10px 30px rgba(40,0,6,.4)}
+  @media(max-width:600px){h2{font-size:21px}.sec{padding:16px}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<main class="app">
+  <header class="top">
+    <div class="marca" id="marca"></div>
+    <div class="fila" style="margin:0"><a class="btn peq fantasma" href="pantalla.html" target="_blank">Abrir pantalla</a><a class="btn peq fantasma" href="cartel.html" target="_blank">Cartel</a></div>
+  </header>
+  <nav class="vidrio tabs" id="tabs">
+    <button data-t="res" aria-pressed="true">Resumen</button>
+    <button data-t="emp" aria-pressed="false">Empleados</button>
+    <button data-t="pre" aria-pressed="false">Premios</button>
+    <button data-t="gan" aria-pressed="false">Ganadores y entregas</button>
+  </nav>
+
+  <!-- RESUMEN -->
+  <section data-s="res">
+    <div class="vidrio sec">
+      <h2>Rifa Posada Navideña 2026</h2>
+      <p class="sub" id="estado"></p>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="vidrio sec">
+      <h2>Modo</h2>
+      <p class="sub">En <b>Prueba</b> el QR funciona a cualquier hora y la pantalla muestra una franja blanca de aviso. Antes del sábado, reinicia las pruebas y cambia a <b>En vivo</b>.</p>
+      <div class="fila">
+        <div class="seg" id="segModo"><button data-v="PRUEBA">Prueba</button><button data-v="VIVO">En vivo</button></div>
+        <label class="campo" style="margin:0;min-width:220px"><select id="np"><option value="ORO">Con código en prueba: Oro</option><option value="PLATA">Con código en prueba: Plata</option></select></label>
+      </div>
+      <h3>Horarios (hora del centro de México)</h3>
+      <div class="grid2">
+        <label class="campo"><span>Abre el QR · inicia Oro</span><input type="datetime-local" id="h-ap"></label>
+        <label class="campo"><span>Termina Oro · inicia Plata</span><input type="datetime-local" id="h-fo"></label>
+        <label class="campo"><span>Último momento del código de pantalla</span><input type="datetime-local" id="h-fe"></label>
+        <label class="campo"><span>Cierra el QR</span><input type="datetime-local" id="h-ci"></label>
+      </div>
+      <div class="fila"><button class="btn" id="bCfg">Guardar modo y horarios</button></div>
+    </div>
+    <div class="vidrio sec">
+      <h2>Ligas</h2>
+      <div class="links sub" id="links"></div>
+      <h3>Reiniciar pruebas</h3>
+      <p class="sub">Borra ganadores, celulares usados, folios y entregas, y regresa los premios a cero. Los empleados y premios capturados se conservan.</p>
+      <div class="fila"><button class="btn fantasma" id="bReset">Borrar ganadores de prueba</button></div>
+    </div>
+  </section>
+
+  <!-- EMPLEADOS -->
+  <section data-s="emp" hidden>
+    <div class="vidrio sec">
+      <h2>Empleados que pueden participar</h2>
+      <p class="sub">Copia desde Excel las columnas <b>Número · Nombre completo · Área · Celular</b> (el celular es opcional pero recomendado) y pégalas aquí. Si un empleado tiene celular cargado, <b>solo con ese celular</b> puede registrarse: nadie puede usar su número desde otro teléfono. El celular se guarda cifrado; ni la pantalla ni los demás lo ven.</p>
+      <textarea id="txtEmp" placeholder="1001	María Guadalupe Hernández López	Producción	3312345678"></textarea>
+      <div class="fila"><button class="btn fantasma" id="bPrev">Revisar</button><button class="btn" id="bEmp" disabled>Reemplazar lista de empleados</button><span class="sub" id="prevEmp"></span></div>
+      <div class="tabla" id="tEmp"></div>
+    </div>
+  </section>
+
+  <!-- PREMIOS -->
+  <section data-s="pre" hidden>
+    <div class="vidrio sec">
+      <h2>Premios por nivel</h2>
+      <p class="sub">Si un nivel se agota, el sistema entrega del nivel siguiente hacia abajo (Oro → Plata → Bronce). Procura que el total sea al menos igual al número de empleados.</p>
+      <div class="tabla"><table><thead><tr><th>Nivel</th><th>Premio</th><th>Cantidad</th><th>Entregados</th><th>Quedan</th><th></th></tr></thead><tbody id="tPre"></tbody></table></div>
+      <div class="fila"><button class="btn fantasma" id="bAddPre">Agregar premio</button><button class="btn" id="bPre">Guardar premios</button><span class="sub" id="sumPre"></span></div>
+    </div>
+  </section>
+
+  <!-- GANADORES -->
+  <section data-s="gan" hidden>
+    <div class="vidrio sec">
+      <h2>Registro asistido (mesa de RH)</h2>
+      <p class="sub">Para quien no tiene celular o tuvo problemas. El nivel se asigna según la hora; tú confirmas que la persona está presente.</p>
+      <div class="grid2">
+        <label class="campo"><span>Número de empleado</span><input id="aNum" inputmode="numeric"></label>
+        <label class="campo"><span>Celular (opcional)</span><input id="aTel" inputmode="tel"></label>
+        <label class="campo"><span>Nivel</span><select id="aNv"><option value="">Según la hora (presente)</option><option value="BRONCE">Bronce (no asistió)</option></select></label>
+      </div>
+      <div class="fila"><button class="btn" id="bAsist">Registrar y sortear</button><span class="sub" id="aRes"></span></div>
+    </div>
+    <div class="vidrio sec">
+      <h2>Ganadores</h2>
+      <div class="fila"><label class="campo" style="margin:0;flex:1;min-width:220px"><input id="busca" placeholder="Buscar folio, número o nombre"></label><button class="btn fantasma" id="bCsv">Copiar como tabla para Excel</button></div>
+      <div class="tabla"><table><thead><tr><th>Folio</th><th>Hora</th><th>Número</th><th>Nombre</th><th>Área</th><th>Nivel</th><th>Premio</th><th>Entregado</th></tr></thead><tbody id="tGan"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="comun.js"></script>
+<script>
+{
+const R = RIFA, A = R.RAIZ, $ = id => document.getElementById(id);
+const S = { db: null, cfg: {}, emp: {}, priv: {}, prem: {}, gan: {}, ent: {}, preEmp: null };
+const nomC = k => ((S.priv[k] || {}).nc) || ((S.emp[k] || {}).n) || '';
+const toast = m => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => t.hidden = true, 2600); };
+$('marca').innerHTML = R.sellos() + '<div><div class="t1">Control de la rifa · solo master</div><div class="t2">Posada Navideña 2026</div></div>';
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('[data-s]').forEach(s => s.hidden = s.dataset.s !== b.dataset.t);
+});
+
+const aLocal = ms => { const d = new Date(ms - 6 * 3600000); return d.toISOString().slice(0, 16); };      // CDMX: UTC-6 todo el año
+const deLocal = v => Date.parse(v + ':00-06:00');
+
+async function arrancar() {
+  try { S.db = await R.dbMaster('Control de la rifa'); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="prueba" style="padding:14px;font-size:14px">' + R.esc(e.message) + '</div>'); return; }
+  const db = S.db;
+  db.on(A + '/config', v => { S.cfg = Object.assign({}, R.CONFIG_BASE, v || {}); if (!v) db.set(A + '/config', S.cfg); pintarCfg(); resumen(); });
+  db.on(A + '/emp', v => { S.emp = v || {}; resumen(); tablaEmp(); });
+  db.on(A + '/empPriv', v => { S.priv = v || {}; tablaEmp(); tablaGan(); });
+  db.on(A + '/prem', v => { S.prem = v || {}; tablaPre(); resumen(); });
+  db.on(A + '/gan', v => { S.gan = v || {}; tablaGan(); resumen(); });
+  db.on(A + '/entregas', v => { S.ent = v || {}; tablaGan(); resumen(); });
+  $('links').innerHTML = `<p><b>Registro (va en el QR):</b><br><a href="${R.URL_REGISTRO}" target="_blank">${R.URL_REGISTRO}</a></p><p style="margin-top:10px"><b>Pantalla del evento:</b> ábrela en la computadora del proyector con tu usuario master (botón arriba). Usa una sola pantalla a la vez: además de mostrar a los ganadores, es la que <b>sortea los premios Oro y Plata</b> y genera el código. Debe estar abierta durante la posada.</p>`;
+}
+
+/* ---------- Resumen y configuración ---------- */
+function resumen() {
+  const g = Object.values(S.gan), f = R.fase(S.cfg, S.db.ahora());
+  const por = n => g.filter(x => x.pn === n).length;
+  const quedan = Object.values(S.prem).reduce((s, p) => s + Math.max(0, (p.q || 0) - (p.u || 0)), 0);
+  const nEmp = Object.keys(S.emp).length;
+  $('estado').textContent = f.prueba ? 'Modo PRUEBA: el QR está abierto y los registros se marcan como prueba.' : { ANTES: 'En vivo · abre el sábado a la 1:00 pm.', EVENTO: 'En vivo · posada en curso.', POSTEVENTO: 'En vivo · solo premios Bronce hasta el lunes.', CERRADO: 'Rifa cerrada.' }[f.fase];
+  $('kpis').innerHTML = [
+    ['Registrados', g.length, nEmp ? Math.round(g.length / nEmp * 100) + '% de ' + nEmp + ' empleados' : 'Carga la lista de empleados'],
+    ['Oro', por('ORO'), 'Premios entregados en sistema'], ['Plata', por('PLATA'), ''], ['Bronce', por('BRONCE'), ''],
+    ['Premios disponibles', quedan, quedan < nEmp - g.length ? 'Faltan premios para todos' : 'Alcanzan para todos'],
+    ['Entregados en mano', Object.keys(S.ent).length, 'Marcados en Ganadores']
+  ].map(([t, v, s]) => `<div class="vidrio suave kpi"><small>${t}</small><b>${v}</b><span>${R.esc(s)}</span></div>`).join('');
+}
+function pintarCfg() {
+  document.querySelectorAll('#segModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.cfg.modo === 'PRUEBA' ? 'PRUEBA' : 'VIVO')));
+  $('np').value = S.cfg.np || 'ORO';
+  ['ap', 'fo', 'fe', 'ci'].forEach(k => { if (document.activeElement !== $('h-' + k)) $('h-' + k).value = aLocal(S.cfg[k]); });
+}
+document.querySelectorAll('#segModo button').forEach(b => b.onclick = () => document.querySelectorAll('#segModo button').forEach(x => x.setAttribute('aria-pressed', x === b)));
+$('bCfg').onclick = async () => {
+  const modo = document.querySelector('#segModo button[aria-pressed=true]').dataset.v;
+  const c = { modo, np: $('np').value };
+  ['ap', 'fo', 'fe', 'ci'].forEach(k => c[k] = deLocal($('h-' + k).value));
+  if (!(c.ap < c.fo && c.fo <= c.fe && c.fe <= c.ci)) return toast('Revisa el orden de los horarios');
+  if (modo === 'VIVO' && Object.keys(S.gan).length && !confirm('Hay ' + Object.keys(S.gan).length + ' ganadores registrados. ¿Son pruebas que debes borrar antes de pasar a En vivo?\n\nAceptar = pasar a En vivo de todos modos.')) return;
+  await S.db.set(A + '/config', c); toast('Configuración guardada');
+};
+$('bReset').onclick = async () => {
+  if (!confirm('Se borrarán todos los ganadores, folios, celulares usados y entregas. ¿Continuar?')) return;
+  const up = {};
+  ['gan', 'ganPriv', 'sol', 'tels', 'dev', 'seq', 'seqU', 'entregas', 'cod'].forEach(k => up[`${A}/${k}`] = null);
+  Object.keys(S.prem).forEach(id => { up[`${A}/prem/${id}/u`] = 0; up[`${A}/prem/${id}/ult`] = null; });
+  await S.db.update(up); toast('Pruebas borradas');
+};
+
+/* ---------- Empleados ---------- */
+$('bPrev').onclick = () => {
+  const filas = $('txtEmp').value.split(/\r?\n/).map(l => l.split(/\t|;|,(?=\S)/).map(x => x.trim())).filter(r => r[0] && r[1]);
+  const vistos = new Set(), dup = [], lista = [];
+  filas.forEach(r => { const n = R.norm(r[0]); if (!n || /^n[uú]m/i.test(r[0])) return; if (vistos.has(n)) dup.push(n); vistos.add(n); lista.push({ num: n, nombre: r[1], area: r[2] || '', tel: R.tel(r[3]) }); });
+  S.preEmp = lista;
+  const conTel = lista.filter(x => x.tel).length;
+  $('prevEmp').innerHTML = `${lista.length} empleados · ${conTel} con celular` + (dup.length ? ` · <span class="mal">repetidos: ${R.esc(dup.join(', '))}</span>` : '');
+  $('bEmp').disabled = !lista.length || dup.length > 0;
+};
+$('bEmp').onclick = async () => {
+  if (!S.preEmp || !confirm('Se reemplazará la lista completa de empleados (' + S.preEmp.length + '). ¿Continuar?')) return;
+  const emp = {}, priv = {};
+  for (const e of S.preEmp) { emp[e.num] = { n: R.corto(e.nombre), a: e.area }; priv[e.num] = { nc: e.nombre }; if (e.tel) priv[e.num].th = await R.hashTel(e.tel); }
+  await S.db.update({ [`${A}/emp`]: emp, [`${A}/empPriv`]: priv });
+  $('txtEmp').value = ''; $('bEmp').disabled = true; $('prevEmp').textContent = ''; toast('Empleados cargados');
+};
+function tablaEmp() {
+  const ks = Object.keys(S.emp).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  $('tEmp').innerHTML = ks.length ? `<table><thead><tr><th>Número</th><th>Nombre</th><th>Se muestra como</th><th>Área</th></tr></thead><tbody>${ks.slice(0, 400).map(k => { const e = S.emp[k]; return `<tr><td>${R.esc(k)}</td><td>${R.esc(nomC(k))}</td><td>${R.esc(e.n)}</td><td>${R.esc(e.a)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="sub" style="padding:14px">Aún no hay empleados cargados.</p>';
+}
+
+/* ---------- Premios ---------- */
+function tablaPre() {
+  const filas = Object.entries(S.prem).sort((a, b) => R.NIV.indexOf(a[1].nv) - R.NIV.indexOf(b[1].nv));
+  $('tPre').innerHTML = filas.map(([id, p]) => filaPre(id, p)).join('');
+  sumaPre();
+}
+const filaPre = (id, p) => `<tr data-id="${R.esc(id)}"><td><select class="pNv">${R.NIV.map(n => `<option value="${n}"${p.nv === n ? ' selected' : ''}>${R.NOM[n]}</option>`).join('')}</select></td>
+  <td><input class="pN" value="${R.esc(p.n || '')}" style="min-width:220px"></td><td><input class="pQ" type="number" min="0" value="${p.q || 0}" style="width:90px"></td>
+  <td class="num">${p.u || 0}</td><td class="num">${Math.max(0, (p.q || 0) - (p.u || 0))}</td><td><button class="btn peq fantasma pDel" type="button">Quitar</button></td></tr>`;
+$('bAddPre').onclick = () => { $('tPre').insertAdjacentHTML('beforeend', filaPre('p' + Date.now().toString(36), { nv: 'PLATA', n: '', q: 1, u: 0 })); };
+$('tPre').addEventListener('click', e => { if (e.target.classList.contains('pDel')) { const tr = e.target.closest('tr'); if ((S.prem[tr.dataset.id] || {}).u) return toast('Ese premio ya tiene ganadores'); tr.remove(); sumaPre(); } });
+$('tPre').addEventListener('input', sumaPre);
+function sumaPre() {
+  const t = { ORO: 0, PLATA: 0, BRONCE: 0 };
+  $('tPre').querySelectorAll('tr').forEach(tr => t[tr.querySelector('.pNv').value] += Number(tr.querySelector('.pQ').value) || 0);
+  const tot = t.ORO + t.PLATA + t.BRONCE, nE = Object.keys(S.emp).length;
+  $('sumPre').innerHTML = `Oro ${t.ORO} · Plata ${t.PLATA} · Bronce ${t.BRONCE} · <b>Total ${tot}</b>` + (nE ? (tot >= nE ? ` <span class="ok">· alcanza para ${nE} empleados</span>` : ` <span class="mal">· faltan ${nE - tot} para ${nE} empleados</span>`) : '');
+}
+$('bPre').onclick = async () => {
+  const nuevo = {};
+  for (const tr of $('tPre').querySelectorAll('tr')) {
+    const id = tr.dataset.id, n = tr.querySelector('.pN').value.trim(), q = Math.max(0, Math.floor(Number(tr.querySelector('.pQ').value) || 0));
+    if (!n) return toast('Hay un premio sin nombre');
+    const u = (S.prem[id] || {}).u || 0;
+    if (q < u) return toast(`"${n}" ya tiene ${u} ganadores: la cantidad no puede ser menor`);
+    nuevo[id] = { nv: tr.querySelector('.pNv').value, n, q, u };
+    if ((S.prem[id] || {}).ult) nuevo[id].ult = S.prem[id].ult;
+  }
+  await S.db.set(A + '/prem', nuevo); toast('Premios guardados');
+};
+
+/* ---------- Ganadores ---------- */
+function tablaGan() {
+  const q = $('busca').value.trim().toLowerCase();
+  const filas = Object.entries(S.gan).map(([k, g]) => Object.assign({ k }, g)).sort((a, b) => b.t - a.t)
+    .filter(g => !q || [g.f, g.k, g.n, nomC(g.k)].join(' ').toLowerCase().includes(q));
+  $('tGan').innerHTML = filas.map(g => `<tr><td><b>${R.esc(g.f)}</b></td><td>${R.hora(g.t)}</td><td>${R.esc(g.k)}</td><td>${R.esc(nomC(g.k))}</td><td>${R.esc(g.a)}</td>
+    <td><span class="chip ${g.pn}" style="padding:4px 10px;font-size:11px">${R.NOM[g.pn]}</span></td><td>${R.esc(g.pr)}</td>
+    <td><input type="checkbox" data-k="${R.esc(g.k)}" ${S.ent[g.k] ? 'checked' : ''} aria-label="Entregado"></td></tr>`).join('') || '<tr><td colspan="8" class="sub">Sin ganadores todavía.</td></tr>';
+}
+$('busca').addEventListener('input', tablaGan);
+$('tGan').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; S.db.set(`${A}/entregas/${k}`, e.target.checked ? { t: S.db.TS } : null); });
+$('bCsv').onclick = async () => {
+  const L = [['Folio', 'Hora', 'Número', 'Nombre', 'Área', 'Nivel', 'Premio', 'Entregado']].concat(Object.entries(S.gan).sort((a, b) => a[1].t - b[1].t).map(([k, g]) => [g.f, R.hora(g.t), k, nomC(k), g.a, R.NOM[g.pn], g.pr, S.ent[k] ? 'Sí' : 'No']));
+  try { await navigator.clipboard.writeText(L.map(r => r.join('\t')).join('\n')); toast('Copiado: pégalo en Excel'); } catch (e) { toast('No se pudo copiar'); }
+};
+$('bAsist').onclick = async () => {
+  const num = R.norm($('aNum').value); const out = $('aRes'); out.textContent = '';
+  if (!num) return out.textContent = 'Escribe el número.';
+  const emp = S.emp[num]; if (!emp) return out.textContent = 'Ese número no está en la lista.';
+  if (S.gan[num]) return out.textContent = `Ya tiene premio: ${S.gan[num].pr} (${S.gan[num].f}).`;
+  const f = R.fase(S.cfg, S.db.ahora());
+  if (!f.abierto) return out.textContent = 'La rifa está cerrada en este momento.';
+  const nv = $('aNv').value || (f.pideCodigo ? f.nivelCon : 'BRONCE');
+  const tel = R.tel($('aTel').value);
+  const th = tel ? await R.hashTel(tel) : 'rh-' + num;
+  if (tel && await S.db.get(`${A}/tels/${th}`)) return out.textContent = 'Ese celular ya se usó en otro registro.';
+  const premio = R.elegir(S.prem, nv); if (!premio) return out.textContent = 'Ya no quedan premios.';
+  const { up, g } = R.armarRegistro({ db: S.db, num, emp, nv, premio, seq: await S.db.get(A + '/seq'), th, dev: 'rh-' + num, cod: 'RH' });
+  try { await S.db.update(up); out.innerHTML = `<span class="ok">${R.esc(emp.n)} ganó <b>${R.esc(g.pr)}</b> · folio ${g.f}</span>`; $('aNum').value = ''; $('aTel').value = ''; }
+  catch (e) { out.textContent = 'No se pudo registrar: ' + e.message; }
+};
+
+arrancar();
+}
+</script>
+</body>
+</html>

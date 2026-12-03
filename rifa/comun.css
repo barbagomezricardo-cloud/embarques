@@ -1,0 +1,80 @@
+/* =====================================================================
+   RIFA POSADA 2026 · 19 HERMANOS PET FOOD
+   Tema "vidrio" (estilo CleanMyMac) sobre la paleta institucional roja
+   ===================================================================== */
+:root{
+  --rojo:#DE0A14; --rojo-o:#A80810; --vino:#5c040b; --noche:#2a0206;
+  --tinta:#281E12; --papel:#FBF7F2;
+  --oro:#FFD36B; --oro2:#E9A93A; --plata:#E6EBF2; --plata2:#9EA9BB; --bronce:#F0A673; --bronce2:#B4632F;
+  --t1:#fff; --t2:rgba(255,255,255,.78); --t3:rgba(255,255,255,.58);
+  --vidrio:linear-gradient(135deg,rgba(255,255,255,.20),rgba(255,255,255,.06));
+  --borde:rgba(255,255,255,.24);
+  --f:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fd:"Archivo",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{min-height:100%}
+body{font-family:var(--f);color:var(--t1);-webkit-font-smoothing:antialiased;background:var(--noche);overflow-x:clip}
+
+/* Fondo aurora roja con esferas de luz */
+.aurora{position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:
+    radial-gradient(80% 60% at 15% 10%,#ff2a35 0%,transparent 55%),
+    radial-gradient(70% 55% at 95% 20%,#ff6a3d 0%,transparent 55%),
+    radial-gradient(90% 70% at 70% 100%,#8d0614 0%,transparent 60%),
+    radial-gradient(60% 50% at 0% 100%,#c2125a 0%,transparent 60%),
+    linear-gradient(160deg,#DE0A14 0%,#A80810 40%,#5c040b 75%,#2a0206 100%)}
+.aurora i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;animation:flota 18s ease-in-out infinite alternate}
+.aurora i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-10vmax;background:#ff4d4d}
+.aurora i:nth-child(2){width:38vmax;height:38vmax;right:-10vmax;top:10vmax;background:#ff8a3d;animation-duration:22s}
+.aurora i:nth-child(3){width:50vmax;height:50vmax;left:20vmax;bottom:-25vmax;background:#b0103a;animation-duration:26s}
+@keyframes flota{to{transform:translate(4vmax,-3vmax) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.aurora i{animation:none}}
+canvas.nieve,canvas.confeti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+canvas.nieve{z-index:1} canvas.confeti{z-index:50}
+
+/* Vidrio */
+.vidrio{position:relative;background:var(--vidrio);border:1px solid var(--borde);border-radius:26px;
+  -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 60px rgba(40,0,6,.38)}
+.vidrio.suave{background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.04))}
+
+/* Sellos (logos) */
+.sellos{display:flex;align-items:center}
+.sellos span{width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;
+  box-shadow:0 0 0 2px rgba(255,255,255,.35),0 6px 18px rgba(40,0,6,.35)}
+.sellos span+span{margin-left:-12px}
+.sellos img{width:42px;height:42px;object-fit:contain}
+.marca{display:flex;align-items:center;gap:12px}
+.marca .t1{font:700 11px/1.2 var(--f);letter-spacing:.12em;text-transform:uppercase;color:var(--t2)}
+.marca .t2{font:800 17px/1.15 var(--fd)}
+
+/* Niveles */
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font:800 12px var(--fd);letter-spacing:.14em;text-transform:uppercase;color:#2b1400}
+.chip.ORO{background:linear-gradient(90deg,#fff0bf,var(--oro),var(--oro2))}
+.chip.PLATA{background:linear-gradient(90deg,#fff,var(--plata),var(--plata2))}
+.chip.BRONCE{background:linear-gradient(90deg,#ffd9bd,var(--bronce),var(--bronce2))}
+.c-ORO{color:var(--oro)} .c-PLATA{color:var(--plata)} .c-BRONCE{color:var(--bronce)}
+
+/* Controles */
+.campo{display:block;margin-top:14px}
+.campo>span{display:block;font:700 12px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--t2);margin-bottom:8px}
+.campo input,.campo select{width:100%;font:700 22px/1 var(--fd);letter-spacing:.06em;text-align:center;color:#fff;
+  padding:15px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.28);background:rgba(40,0,6,.28);outline:none;
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.18)}
+.campo input::placeholder{color:rgba(255,255,255,.35)}
+.campo input:focus{border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.ayuda{font-size:13px;line-height:1.45;color:var(--t3);margin-top:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:999px;border:0;cursor:pointer;
+  font:800 16px var(--fd);color:var(--rojo-o);background:#fff;box-shadow:0 10px 26px rgba(40,0,6,.35)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.fantasma{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);box-shadow:none}
+.btn.peq{min-height:36px;padding:7px 14px;font-size:13.5px}
+.btn:focus-visible,.campo input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.aviso{margin-top:14px;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.45;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25)}
+.aviso.mal{background:rgba(40,0,6,.45);border-color:rgba(255,160,160,.6);color:#ffe3e3}
+.aviso.oro{background:rgba(255,211,107,.16);border-color:rgba(255,211,107,.6);color:#fff3d6}
+.prueba{position:fixed;top:0;left:0;right:0;z-index:60;text-align:center;font:800 11px var(--fd);letter-spacing:.24em;padding:4px;background:#fff;color:var(--rojo)}
+[hidden]{display:none!important}
+.giro{display:inline-block;width:18px;height:18px;border-radius:50%;border:3px solid rgba(168,8,16,.25);border-top-color:var(--rojo-o);animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#A80810">
+<title>Rifa Posada 2026 · 19 Hermanos</title>
+<link rel="icon" href="img/logo-petfood.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="comun.css">
+<style>
+  /* VOICE festiva · IDEA tarjeta de regalo de vidrio · PICTURE botón circular brillante tipo CleanMyMac
+     COLOUR rojo 19 Hermanos en aurora + vidrio blanco · TYPE Archivo / Public Sans · LAYOUT una columna móvil */
+  .app{position:relative;z-index:2;max-width:460px;margin:0 auto;min-height:100svh;display:flex;flex-direction:column;
+       padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 26px)}
+  h1{font:900 38px/1.02 var(--fd);letter-spacing:-.02em;margin:26px 0 10px;text-wrap:balance}
+  .lead{font-size:16px;line-height:1.5;color:var(--t2)}
+  .tarjeta{padding:22px;margin-top:22px}
+  .acciones{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .acciones .btn{width:100%}
+  .niveles{padding:16px 18px;margin-top:18px;display:grid;gap:10px}
+  .niv{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;font-size:14px;color:var(--t2)}
+  .niv b{color:#fff}
+  .hola{font:800 26px/1.15 var(--fd);margin-top:26px}
+  .hola em{font-style:normal;color:var(--oro)}
+  #cod{letter-spacing:.32em;font-size:28px}
+
+  /* Botón circular tipo CleanMyMac */
+  .orbe-wrap{display:grid;place-items:center;margin:26px 0 6px}
+  .orbe{position:relative;width:200px;height:200px;border-radius:50%;border:0;cursor:pointer;color:var(--rojo-o);
+    background:radial-gradient(circle at 50% 30%,#fff 0%,#ffe9ea 55%,#ffc9cc 100%);
+    box-shadow:0 0 0 10px rgba(255,255,255,.14),0 0 0 22px rgba(255,255,255,.07),0 24px 60px rgba(40,0,6,.5),inset 0 -10px 30px rgba(222,10,20,.25);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:900 19px/1.1 var(--fd);transition:transform .2s}
+  .orbe:before{content:"";position:absolute;inset:-22px;border-radius:50%;border:2px solid rgba(255,255,255,.35);animation:onda 2.4s ease-out infinite}
+  @keyframes onda{from{transform:scale(.86);opacity:1}to{transform:scale(1.18);opacity:0}}
+  .orbe:active{transform:scale(.96)}
+  .orbe svg{width:58px;height:58px}
+  .orbe:disabled{opacity:.7}
+
+  /* Regalo */
+  .escena{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .regalo{position:relative;width:180px;height:180px;margin:20px auto 6px}
+  .caja{position:absolute;left:16px;right:16px;bottom:0;height:112px;border-radius:14px;
+    background:linear-gradient(90deg,transparent 43%,#fff 43%,#fff 57%,transparent 57%),linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,.12));
+    border:1px solid rgba(255,255,255,.5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 20px 50px rgba(40,0,6,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+  .tapa{position:absolute;left:6px;right:6px;top:40px;height:38px;border-radius:12px;
+    background:linear-gradient(90deg,transparent 43%,#fff 43%,#fff 57%,transparent 57%),linear-gradient(160deg,rgba(255,255,255,.6),rgba(255,255,255,.2));
+    border:1px solid rgba(255,255,255,.6);transition:transform .7s cubic-bezier(.3,1.6,.5,1),opacity .7s}
+  .mono{position:absolute;left:50%;top:-30px;width:80px;height:36px;transform:translateX(-50%)}
+  .mono:before,.mono:after{content:"";position:absolute;top:2px;width:34px;height:28px;border:8px solid #fff;border-radius:50%}
+  .mono:before{left:0;transform:rotate(-18deg)} .mono:after{right:0;transform:rotate(18deg)}
+  .regalo.agita{animation:agita .5s ease-in-out infinite}
+  @keyframes agita{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg) scale(1.03)}75%{transform:rotate(7deg) scale(1.03)}}
+  .regalo.abierto .tapa{transform:translate(-30px,-100px) rotate(-35deg);opacity:0}
+  .rayos{position:absolute;inset:-90px;border-radius:50%;opacity:0;transition:opacity .6s;
+    background:repeating-conic-gradient(rgba(255,255,255,.28) 0 10deg,transparent 10deg 20deg);
+    -webkit-mask:radial-gradient(circle,#000 18%,transparent 65%);mask:radial-gradient(circle,#000 18%,transparent 65%);animation:gira 14s linear infinite}
+  .regalo.abierto .rayos{opacity:1}
+  .resultado{opacity:0;transform:translateY(18px);transition:all .7s .3s;width:100%}
+  .resultado.ver{opacity:1;transform:none}
+  .felic{font:700 18px/1.3 var(--fd);color:var(--t2);margin:16px 0 6px}
+  .premio{font:900 36px/1.05 var(--fd);letter-spacing:-.01em;text-wrap:balance;text-shadow:0 6px 30px rgba(255,211,107,.45)}
+  .boleto{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:18px;padding:14px 18px;text-align:left}
+  .boleto small{display:block;font:700 11px var(--f);letter-spacing:.1em;text-transform:uppercase;color:var(--t3)}
+  .boleto b{font:900 22px var(--fd);letter-spacing:.04em}
+  .nota{font-size:13.5px;line-height:1.5;color:var(--t2);margin-top:14px}
+  body.conPrueba .app{padding-top:calc(env(safe-area-inset-top) + 44px)}
+  .pie{margin-top:auto;padding-top:26px;text-align:center;font-size:12px;color:var(--t3)}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<canvas class="nieve" id="nieve"></canvas>
+<canvas class="confeti" id="confeti"></canvas>
+<div class="prueba" id="bandaPrueba" hidden>MODO PRUEBA</div>
+
+<main class="app">
+  <header class="marca" id="marca"></header>
+
+  <section id="vCargando" class="escena"><span class="giro" style="border-color:rgba(255,255,255,.25);border-top-color:#fff"></span></section>
+
+  <section id="vCerrado" hidden>
+    <h1 id="cTit">La rifa aún no abre</h1>
+    <p class="lead" id="cTxt"></p>
+  </section>
+
+  <section id="vNumero" hidden>
+    <h1>Tu regalo de Navidad te espera</h1>
+    <p class="lead">Posada Navideña 2026. Un registro por colaborador.</p>
+    <div class="vidrio tarjeta">
+      <label class="campo"><span>Número de empleado</span>
+        <input id="num" inputmode="numeric" autocomplete="off" placeholder="0000" maxlength="12"></label>
+      <div id="eNum" class="aviso mal" hidden></div>
+      <div class="acciones"><button class="btn" id="bNum">Continuar</button></div>
+    </div>
+    <div class="vidrio suave niveles">
+      <div class="niv"><span class="chip ORO">Oro</span><span><b>1:00 a 3:00 pm</b> · bendición y misa</span></div>
+      <div class="niv"><span class="chip PLATA">Plata</span><span><b>3:00 pm en adelante</b> · en la posada</span></div>
+      <div class="niv"><span class="chip BRONCE">Bronce</span><span><b>Hasta el lunes 7</b> · si no pudiste ir</span></div>
+    </div>
+  </section>
+
+  <section id="vDatos" hidden>
+    <p class="hola">Hola, <em id="nombre"></em></p>
+    <p class="lead" id="lDatos">Confirma tu celular y escribe el código que aparece en la pantalla del evento.</p>
+    <div class="vidrio tarjeta">
+      <label class="campo"><span>Tu celular (10 dígitos)</span>
+        <input id="tel" inputmode="tel" autocomplete="tel" placeholder="33 0000 0000" maxlength="14"></label>
+      <p class="ayuda">Un celular por persona. Debe ser el que tienes registrado en Recursos Humanos.</p>
+      <label class="campo" id="cajaCod"><span>Código de la pantalla</span>
+        <input id="cod" inputmode="numeric" autocomplete="one-time-code" placeholder="······" maxlength="6"></label>
+      <p class="ayuda" id="ayCod">Cambia cada 2 minutos. Si no estás en la posada, déjalo vacío.</p>
+      <div id="aSin" class="aviso oro" hidden>Sin código participas por un premio <b>Bronce</b>, el nivel para quienes no asistieron. Si estás en la posada, escribe el código de la pantalla para participar por Oro o Plata.</div>
+      <div id="eDatos" class="aviso mal" hidden></div>
+    </div>
+    <div class="orbe-wrap">
+      <button class="orbe" id="bAbrir" aria-label="Abrir mi regalo">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><rect x="8" y="26" width="48" height="30" rx="4"/><rect x="5" y="17" width="54" height="11" rx="3"/><path d="M32 17v39"/><path d="M32 17c-6-11-19-9-15-2 2 3 9 3 15 2zm0 0c6-11 19-9 15-2-2 3-9 3-15 2z"/></svg>
+        <span id="tAbrir">Abrir mi regalo</span>
+      </button>
+    </div>
+    <div class="acciones"><button class="btn fantasma" id="bOtro">No soy yo</button></div>
+  </section>
+
+  <section id="vRegalo" class="escena" hidden>
+    <div class="regalo agita" id="regalo"><div class="rayos"></div><div class="caja"></div><div class="tapa"><div class="mono"></div></div></div>
+    <p class="lead" id="abriendo">Abriendo tu regalo…</p>
+    <div class="resultado" id="res">
+      <span class="chip" id="rNiv"></span>
+      <p class="felic" id="rHola"></p>
+      <p class="premio" id="rPremio"></p>
+      <div class="vidrio boleto">
+        <div><small>Folio</small><b id="rFolio"></b></div>
+        <div style="text-align:right"><small>Hora</small><b id="rHora" style="font-size:18px"></b></div>
+      </div>
+      <p class="nota">Toma captura de esta pantalla. Para recoger tu premio presenta el folio y tu gafete o INE. Tu nombre ya aparece en la pantalla del evento.</p>
+    </div>
+  </section>
+
+  <p class="pie">Los 19 Hermanos · División Pet Food · Creciendo juntos</p>
+</main>
+
+<script src="comun.js"></script>
+<script>
+{
+const R = RIFA, A = R.RAIZ, $ = id => document.getElementById(id);
+const vistas = ['vCargando', 'vCerrado', 'vNumero', 'vDatos', 'vRegalo'];
+const ver = id => { vistas.forEach(v => $(v).hidden = v !== id); scrollTo(0, 0); };
+const err = (el, m) => { el.textContent = m || ''; el.hidden = !m; };
+let db, CFG = null, F = null, NUM = '', EMP = null;
+
+$('marca').innerHTML = R.sellos() + '<div><div class="t1">División Pet Food</div><div class="t2">Posada Navideña 2026</div></div>';
+R.nieve($('nieve'), 60);
+
+/* Límite de intentos en este celular: 5 fallidos → 10 minutos de espera */
+const intentos = {
+  leer() { try { return JSON.parse(localStorage.getItem('rifa26_int') || '[]').filter(t => Date.now() - t < 600000); } catch (e) { return []; } },
+  sumar() { const a = this.leer(); a.push(Date.now()); try { localStorage.setItem('rifa26_int', JSON.stringify(a)); } catch (e) { } return a.length; },
+  bloqueado() { return this.leer().length >= 5; }
+};
+
+async function iniciar() {
+  try {
+    db = await R.dbPublica();
+    CFG = await db.get(A + '/config');
+  } catch (e) { CFG = null; }
+  if (!db) { cerrado('No pudimos conectar', 'Revisa tu señal de internet y vuelve a escanear el código.'); return; }
+  F = R.fase(CFG, db.ahora());
+  $('bandaPrueba').hidden = !F.prueba; document.body.classList.toggle('conPrueba', F.prueba);
+  try { const mio = localStorage.getItem('rifa26_mio'); if (mio) { const g = await db.get(`${A}/gan/${mio}`); if (g) { mostrar(g, true); return; } } } catch (e) { }
+  if (!F.abierto) {
+    if (F.fase === 'ANTES') cerrado('Tu regalo se abre el sábado', 'La rifa abre el sábado 5 de diciembre a la 1:00 pm, con la bendición de la planta. De 1:00 a 3:00 pm los premios son nivel Oro: ¡llega temprano!');
+    else cerrado('La rifa ya cerró', 'Gracias por participar. Si tienes folio, acércate a Recursos Humanos para recoger tu premio.');
+    return;
+  }
+  if (!F.pideCodigo) { $('cajaCod').hidden = true; $('ayCod').hidden = true; $('lDatos').textContent = 'La posada ya terminó: participas por un premio del nivel para quienes no pudieron asistir. Confirma tu celular.'; }
+  ver('vNumero');
+}
+function cerrado(t, x) { $('cTit').textContent = t; $('cTxt').textContent = x; ver('vCerrado'); }
+
+$('num').addEventListener('keydown', e => { if (e.key === 'Enter') $('bNum').click(); });
+$('cod').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); $('aSin').hidden = true; $('tAbrir').textContent = 'Abrir mi regalo'; });
+
+$('bNum').onclick = async () => {
+  const n = R.norm($('num').value);
+  if (!n) return err($('eNum'), 'Escribe tu número de empleado.');
+  const b = $('bNum'); b.disabled = true; b.innerHTML = '<span class="giro"></span>';
+  try {
+    const g = await db.get(`${A}/gan/${n}`);
+    if (g) { mostrar(g, true); return; }
+    const e = await db.get(`${A}/emp/${n}`);
+    if (!e) return err($('eNum'), 'No encontramos ese número de empleado. Verifícalo o acércate a Recursos Humanos.');
+    err($('eNum'), ''); NUM = n; EMP = e;
+    $('nombre').textContent = e.n;
+    ver('vDatos'); setTimeout(() => $('tel').focus(), 250);
+  } catch (x) { err($('eNum'), 'No pudimos conectar. Intenta de nuevo.'); }
+  finally { b.disabled = false; b.textContent = 'Continuar'; }
+};
+$('bOtro').onclick = () => { $('num').value = ''; $('tel').value = ''; $('cod').value = ''; err($('eDatos'), ''); ver('vNumero'); };
+
+$('bAbrir').onclick = async () => {
+  err($('eDatos'), '');
+  if (intentos.bloqueado()) return err($('eDatos'), 'Demasiados intentos fallidos en este celular. Espera 10 minutos.');
+  const tel = R.tel($('tel').value);
+  if (!tel) return err($('eDatos'), 'Escribe tu celular a 10 dígitos.');
+  const cod = F.pideCodigo ? $('cod').value.trim() : '';
+  if (cod && cod.length !== 6) return err($('eDatos'), 'El código de la pantalla tiene 6 dígitos.');
+  if (F.pideCodigo && !cod && $('aSin').hidden) { $('aSin').hidden = false; $('tAbrir').textContent = 'Continuar sin código'; return; }
+  const b = $('bAbrir'); b.disabled = true; $('tAbrir').textContent = 'Validando…';
+  try {
+    const r = await registrar(tel, cod);
+    if (r.ok) { try { localStorage.setItem('rifa26_mio', NUM); } catch (e) { } mostrar(r.g, !!r.ya); return; }
+    if (!r.pend) intentos.sumar(); err($('eDatos'), r.msg);
+  } catch (x) { err($('eDatos'), 'No pudimos conectar. Intenta de nuevo; tu regalo no se pierde.'); }
+  finally { b.disabled = false; $('tAbrir').textContent = 'Abrir mi regalo'; }
+};
+
+async function registrar(tel, cod) {
+  const th = await R.hashTel(tel), dev = R.dispositivo();
+  // Avisos claros antes de intentar (el servidor vuelve a validar todo)
+  const [usadoTel, usadoDev] = await Promise.all([db.get(`${A}/tels/${th}`), db.get(`${A}/dev/${dev}`)]);
+  if (usadoTel && usadoTel !== NUM) return { ok: false, msg: 'Este celular ya se usó para otro registro. Cada persona registra con su propio celular.' };
+  if (usadoDev && usadoDev !== NUM) return { ok: false, msg: 'Desde este teléfono ya se registró otra persona. Si alguien necesita ayuda, puede acudir a la mesa de Recursos Humanos.' };
+  if (usadoTel === NUM) { const ya = await db.get(`${A}/gan/${NUM}`); return ya ? { ok: true, ya: true, g: ya } : esperarPremio(); }
+  const cfg = await db.get(`${A}/config`);
+  const f = R.fase(cfg, db.ahora());
+  if (!f.abierto) return { ok: false, msg: 'La rifa está cerrada en este momento.' };
+  const nv = cod && f.pideCodigo ? f.nivelCon : 'BRONCE';
+  if (!db.real && cod) { const c = await db.get(`${A}/cod`); if (cod !== c.c && cod !== c.p) return { ok: false, msg: 'Código incorrecto o vencido. (Demo: el código es 482915)' }; }
+
+  if (nv !== 'BRONCE') {
+    /* Oro y Plata: solicitud validada por el servidor; el premio lo sortea la pantalla del evento */
+    try { await db.update(R.armarSolicitud({ db, num: NUM, nv, th, dev, cod })); }
+    catch (e) {
+      const ya = await db.get(`${A}/gan/${NUM}`); if (ya) return { ok: true, ya: true, g: ya };
+      if (await db.get(`${A}/tels/${th}`) === NUM) return esperarPremio();
+      return { ok: false, msg: 'No pudimos validar tu registro. Revisa el código de la pantalla (cambia cada 2 minutos) y que el celular sea el que tienes registrado en Recursos Humanos.' };
+    }
+    if (!db.real) setTimeout(async () => { const s = await db.get(`${A}/sol/${NUM}`); if (s) R.procesarSolicitud(db, NUM, s); }, 1200);
+    return esperarPremio();
+  }
+
+  /* Bronce: se sortea aquí y el servidor valida inventario, folio, celular y horario */
+  for (let i = 0; i < 4; i++) {
+    const [prem, seq] = await Promise.all([db.get(`${A}/prem`), db.get(`${A}/seq`)]);
+    const premio = R.elegir(prem, 'BRONCE');
+    if (!premio) return { ok: false, msg: 'Ya no quedan premios disponibles. Acércate a Recursos Humanos.' };
+    const { up, g } = R.armarRegistro({ db, num: NUM, emp: EMP, nv: 'BRONCE', premio, seq, th, dev, cod: '' });
+    try { await db.update(up); g.t = db.ahora(); return { ok: true, g }; }
+    catch (e) {
+      const ya = await db.get(`${A}/gan/${NUM}`);
+      if (ya) return { ok: true, ya: true, g: ya };
+      if (i < 3) { await new Promise(r => setTimeout(r, 300 + Math.random() * 700)); continue; }   // alguien tomó el mismo premio al mismo tiempo
+      return { ok: false, msg: 'No pudimos validar tu registro. Revisa que el celular sea el que tienes registrado en Recursos Humanos.' };
+    }
+  }
+}
+
+/* Espera a que la pantalla sortee el premio (normalmente 1 a 3 segundos) */
+function esperarPremio() {
+  $('tAbrir').textContent = 'Sorteando…';
+  return new Promise(ok => {
+    let listo = false;
+    db.on(`${A}/gan/${NUM}`, g => { if (g && !listo) { listo = true; ok({ ok: true, g }); } });
+    setTimeout(() => { if (!listo) { listo = true; ok({ ok: false, pend: true, msg: 'Tu registro quedó guardado. Tu premio se está sorteando en la pantalla del evento: vuelve a abrir esta página en un momento con tu número de empleado.' }); } }, 25000);
+  });
+}
+
+function mostrar(g, yaTenia) {
+  ver('vRegalo');
+  $('rNiv').className = 'chip ' + g.pn; $('rNiv').textContent = 'Premio ' + R.NOM[g.pn];
+  $('rHola').textContent = yaTenia ? g.n + ', este es tu premio:' : '¡Felicidades, ' + g.n + '! Ganaste:';
+  $('rPremio').textContent = g.pr;
+  $('rFolio').textContent = g.f; $('rHora').textContent = g.t ? R.hora(g.t) : '';
+  setTimeout(() => {
+    $('regalo').classList.remove('agita'); $('regalo').classList.add('abierto');
+    $('abriendo').hidden = true; $('res').classList.add('ver');
+    R.confeti($('confeti'), g.pn, .5, .3, .8);
+  }, yaTenia ? 300 : 1800);
+}
+
+iniciar();
+}
+</script>
+</body>
+</html>

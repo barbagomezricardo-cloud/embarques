@@ -1,0 +1,74 @@
+{
+  "rules": {
+    "rifa26": {
+      ".read": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true)",
+      ".write": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true)",
+      "config": {
+        ".read": true
+      },
+      "cod": {},
+      "emp": {
+        "$num": {
+          ".read": true
+        }
+      },
+      "empPriv": {},
+      "gan": {
+        ".read": true,
+        "$num": {
+          ".write": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || !data.exists()",
+          ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (root.child('rifa26').child('emp/' + $num).exists() && newData.child('t').val() === now && newData.child('n').val() === root.child('rifa26').child('emp/' + $num + '/n').val() && (root.child('rifa26').child('config').child('modo').val() === 'PRUEBA' || (now >= root.child('rifa26').child('config').child('ap').val() && now <= root.child('rifa26').child('config').child('ci').val())) && newData.parent().parent().child('ganPriv/' + $num).exists() && newData.child('s').val() === newData.parent().parent().child('seq').val() && newData.child('f').isString() && newData.parent().parent().child('prem/' + newData.child('pid').val() + '/ult').val() === $num && newData.parent().parent().child('prem/' + newData.child('pid').val() + '/u').val() !== root.child('rifa26').child('prem/' + newData.child('pid').val() + '/u').val() && newData.child('pr').val() === root.child('rifa26').child('prem/' + newData.child('pid').val() + '/n').val() && newData.child('pn').val() === root.child('rifa26').child('prem/' + newData.child('pid').val() + '/nv').val() && newData.child('nv').val() === 'BRONCE' && newData.child('pn').val() === 'BRONCE')"
+        }
+      },
+      "sol": {
+        "$num": {
+          ".write": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || !data.exists()",
+          ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (!root.child('rifa26').child('gan/' + $num).exists() && root.child('rifa26').child('emp/' + $num).exists() && newData.child('t').val() === now && (newData.child('nv').val() === 'ORO' || newData.child('nv').val() === 'PLATA') && (root.child('rifa26').child('config').child('modo').val() === 'PRUEBA' || (now >= root.child('rifa26').child('config').child('ap').val() && now <= root.child('rifa26').child('config').child('ci').val())) && (newData.child('c').val() !== '' && (newData.child('c').val() === root.child('rifa26').child('cod/c').val() || newData.child('c').val() === root.child('rifa26').child('cod/p').val()) && root.child('rifa26').child('cod/t').val() > now - 330000) && ((root.child('rifa26').child('config').child('modo').val() === 'PRUEBA' && newData.child('nv').val() === root.child('rifa26').child('config').child('np').val()) || (!(root.child('rifa26').child('config').child('modo').val() === 'PRUEBA') && now <= root.child('rifa26').child('config').child('fe').val() && ((newData.child('nv').val() === 'ORO' && now < root.child('rifa26').child('config').child('fo').val()) || (newData.child('nv').val() === 'PLATA' && now >= root.child('rifa26').child('config').child('fo').val())))) && newData.parent().parent().child('ganPriv/' + $num + '/c').val() === newData.child('c').val())"
+        }
+      },
+      "ganPriv": {
+        "$num": {
+          ".write": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || !data.exists()",
+          ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (newData.child('t').val() === now && newData.child('th').isString() && newData.child('dev').isString() && newData.child('c').isString() && !root.child('rifa26').child('tels/' + newData.child('th').val()).exists() && newData.parent().parent().child('tels/' + newData.child('th').val()).val() === $num && !root.child('rifa26').child('dev/' + newData.child('dev').val()).exists() && newData.parent().parent().child('dev/' + newData.child('dev').val()).val() === $num && (!root.child('rifa26').child('empPriv/' + $num + '/th').exists() || root.child('rifa26').child('empPriv/' + $num + '/th').val() === newData.child('th').val()) && (newData.parent().parent().child('gan/' + $num).exists() || newData.parent().parent().child('sol/' + $num).exists()))"
+        }
+      },
+      "tels": {
+        "$th": {
+          ".read": true,
+          ".write": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || !data.exists()",
+          ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (newData.isString() && newData.parent().parent().child('ganPriv/' + newData.val() + '/th').val() === $th && !root.child('rifa26').child('ganPriv/' + newData.val()).exists())"
+        }
+      },
+      "dev": {
+        "$d": {
+          ".read": true,
+          ".write": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || !data.exists()",
+          ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (newData.isString() && newData.parent().parent().child('ganPriv/' + newData.val() + '/dev').val() === $d && !root.child('rifa26').child('ganPriv/' + newData.val()).exists())"
+        }
+      },
+      "prem": {
+        ".read": true,
+        "$pid": {
+          "u": {
+            ".write": "data.exists() || newData.parent().child('q').exists()",
+            ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || ((!data.exists() && newData.val() === 1 || data.exists() && newData.val() === data.val() + 1) && newData.val() <= newData.parent().child('q').val() && newData.parent().parent().parent().child('gan/' + newData.parent().child('ult').val() + '/pid').val() === $pid && !root.child('rifa26').child('gan/' + newData.parent().child('ult').val()).exists())"
+          },
+          "ult": {
+            ".write": "newData.parent().child('q').exists()",
+            ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (newData.isString() && newData.parent().parent().parent().child('gan/' + newData.val() + '/pid').val() === $pid && !root.child('rifa26').child('gan/' + newData.val()).exists())"
+          }
+        }
+      },
+      "seq": {
+        ".read": true,
+        ".write": true,
+        ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || ((!data.exists() && newData.val() === 1 || data.exists() && newData.val() === data.val() + 1) && newData.parent().child('gan/' + newData.parent().child('seqU').val() + '/s').val() === newData.val() && !root.child('rifa26').child('gan/' + newData.parent().child('seqU').val()).exists())"
+      },
+      "seqU": {
+        ".write": true,
+        ".validate": "(auth != null && root.child('acceso/usuarios/' + auth.uid + '/master').val() === true && root.child('acceso/usuarios/' + auth.uid + '/activo').val() === true) || (newData.isString() && newData.parent().child('gan/' + newData.val()).exists() && !root.child('rifa26').child('gan/' + newData.val()).exists())"
+      },
+      "entregas": {}
+    }
+  }
+}
