@@ -527,7 +527,8 @@ function pantallaRegistro(paso){
   $('#env').onclick=function(){
     guarda();
     var tieneUbic = N.lat!=null && N.modo!=='manual';
-    if(!tieneUbic && N.dir.length<8){ $('#e').textContent='Registra la ubicación o escribe la dirección completa.'; return; }
+    if(N.nombre.length<3){ $('#e').textContent='Escribe el nombre del negocio.'; return; }
+    if(N.dir.length<8){ $('#e').textContent='Escribe la dirección completa (calle, número, colonia, municipio).'; return; }
     var b=this; b.disabled=true; b.textContent='Enviando…';
     var neg = { nombre:N.nombre, dir:N.dir, ref:N.ref, modo: tieneUbic ? (N.modoReal||N.modo) : 'manual', lat: tieneUbic?N.lat:null, lng: tieneUbic?N.lng:null, precision:N.precision||null };
     Net.llamar('registrar', { nombre:R.nombre, razonSocial:R.razonSocial, numCliente:R.numCliente, telContacto:R.telContacto, negocio:neg, plataforma:plataforma() })
@@ -549,7 +550,7 @@ function pantallaPendiente(){
     '<div class="card"><div class="eyebrow">Registraste</div><div style="margin-top:6px"><b>'+esc(u.razonSocial)+'</b><br><span class="muted chico">'+esc(u.nombre)+' · '+esc(u.tel)+(u.negocio&&u.negocio.nombre?' · '+esc(u.negocio.nombre):'')+'</span></div>'+
     (rech?'':'<button class="btn ghost" id="editar" style="padding-left:0">Corregir mis datos</button>')+'</div>'+
     '<button class="btn sec full" id="msg">Dejar un mensaje a gerencia</button>'+
-    (CFG.waGerencia?'<a class="btn wa full" target="_blank" rel="noopener" href="'+waLink(CFG.waGerencia,'Hola, me registré en la app de clientes como '+(u.razonSocial||'')+'. ')+'">'+ico('wa')+' WhatsApp a gerencia</a>':'')+
+    
     '<button class="btn full" id="rev">Revisar de nuevo</button><button class="btn ghost" id="salir">Cerrar sesión</button>');
   $('#rev').onclick=function(){ cargarYo(); };
   $('#salir').onclick=function(){ Auth.salir().then(pantallaTel); };
@@ -860,7 +861,7 @@ function vMas(m){
   var y=ESTADO.yo, u=y.usuario;
   var h='<div class="vista"><h2 style="font-size:22px">Más</h2>';
   h+='<div class="card" style="display:grid;gap:10px;border:1.5px solid var(--rojo)"><h3>¿Cómo usar la app?</h3><p class="muted chico" style="margin:0">Repasa en un minuto cómo ver tus descuentos, pedir y seguir tus pedidos.</p><button class="btn full" id="verGuia">Ver guía paso a paso</button></div>';
-  h+='<div class="card" data-guia="gerencia" style="display:grid;gap:10px"><div class="entre"><h3>Mensaje a gerencia</h3></div><p class="muted chico" style="margin:0">¿Una sugerencia, una queja o algo que quieras tratar directamente con la gerencia comercial? Escríbenos.</p><button class="btn full" id="nuevoMsg">Escribir mensaje</button>'+(CFG.waGerencia?'<a class="btn wa full" target="_blank" rel="noopener" href="'+waLink(CFG.waGerencia,'Hola, soy '+((y.cliente&&y.cliente.nombre)||y.razonSocial||'cliente')+'. Quiero comentar con la Gerencia Comercial: ')+'">'+ico('wa')+' WhatsApp a gerencia</a>':'');
+  h+='<div class="card" data-guia="gerencia" style="display:grid;gap:10px"><div class="entre"><h3>Mensaje a gerencia</h3></div><p class="muted chico" style="margin:0">¿Una sugerencia, una queja o algo que quieras tratar directamente con la gerencia comercial? Escríbenos.</p><button class="btn full" id="nuevoMsg">Escribir mensaje</button>';
   (y.mensajes||[]).forEach(function(mm){ if(mm.respuesta) lsSet('cliMsgVisto'+mm.id,'1'); h+='<div style="border-top:1px solid var(--linea-2);padding-top:10px"><div class="mini">'+fechaHora(mm.ts)+'</div><div class="chico">'+esc(mm.texto)+'</div>'+(mm.respuesta?'<div class="aviso info chico" style="margin-top:6px"><b>Gerencia:</b> '+esc(mm.respuesta)+'</div>':'<div class="mini">Recibido · pendiente de respuesta</div>')+'</div>'; });
   h+='</div>';
   var tel=y.cliente.vendedorTel;
