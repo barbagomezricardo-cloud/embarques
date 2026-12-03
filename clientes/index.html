@@ -501,7 +501,7 @@ function pantallaRegistro(paso){
     '<label class="campo">Colonia<select class="in" id="col"><option value="">—</option></select></label>'+
     '<label class="campo" id="colOtraW" style="display:none">Escribe tu colonia<input class="in" id="colOtra" value="'+esc(N.coloniaOtra||'')+'" placeholder="Nombre de la colonia"></label>'+
     '<label class="campo">Calle<input class="in" id="calle" autocomplete="address-line1" value="'+esc(N.calle||'')+'" placeholder="Ej. Av. Hidalgo"></label>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="campo">Núm. exterior<input class="in" id="nex" value="'+esc(N.numExt||'')+'" placeholder="Ej. 125"></label>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end"><label class="campo">Núm. exterior<input class="in" id="nex" value="'+esc(N.numExt||'')+'" placeholder="Ej. 125"></label>'+
     '<label class="campo">Núm. interior <small>(opcional)</small><input class="in" id="nin" value="'+esc(N.numInt||'')+'" placeholder="Ej. B"></label></div>'+
     '<label class="campo">Referencias <small>(opcional)</small><input class="in" id="ref" value="'+esc(N.ref||'')+'" placeholder="Ej. portón verde, frente a la plaza"></label>'+
     '<div class="err" id="e"></div><button class="btn full" id="env">Enviar registro</button><button class="btn ghost" id="atras">Regresar</button></div>');
