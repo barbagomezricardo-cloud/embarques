@@ -97,7 +97,7 @@
     <div class="vidrio suave niveles">
       <div class="niv"><span class="chip ORO">Oro</span><span><b>1:00 a 3:00 pm</b> · bendición y misa</span></div>
       <div class="niv"><span class="chip PLATA">Plata</span><span><b>3:00 pm en adelante</b> · en la posada</span></div>
-      <div class="niv"><span class="chip BRONCE">Bronce</span><span><b>Hasta el lunes 7</b> · si no pudiste ir</span></div>
+      <div class="niv"><span class="chip BRONCE">Bronce</span><span><b>Domingo 6 y lunes 7</b> · si no pudiste ir</span></div>
     </div>
   </section>
 
@@ -112,8 +112,7 @@
       </div>
       <label class="campo" id="cajaCod"><span>Código de la pantalla</span>
         <input id="cod" inputmode="numeric" autocomplete="one-time-code" placeholder="······" maxlength="6"></label>
-      <p class="ayuda" id="ayCod">Cambia cada 2 minutos. Si no estás en la posada, déjalo vacío.</p>
-      <div id="aSin" class="aviso oro" hidden>Sin código participas por un premio <b>Bronce</b>, el nivel para quienes no asistieron. Si estás en la posada, escribe el código de la pantalla para participar por Oro o Plata.</div>
+      <p class="ayuda" id="ayCod">Cambia cada 2 minutos. ¿No pudiste ir a la posada? Regístrate el domingo 6 o el lunes 7 por un premio Bronce.</p>
       <div id="eDatos" class="aviso mal" hidden></div>
     </div>
     <div class="orbe-wrap">
@@ -182,7 +181,7 @@ async function iniciar() {
 function cerrado(t, x) { $('cTit').textContent = t; $('cTxt').textContent = x; ver('vCerrado'); }
 
 $('num').addEventListener('keydown', e => { if (e.key === 'Enter') $('bNum').click(); });
-$('cod').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); $('aSin').hidden = true; $('tAbrir').textContent = 'Abrir mi regalo'; });
+$('cod').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
 
 $('bNum').onclick = async () => {
   const n = R.norm($('num').value);
@@ -203,7 +202,7 @@ $('bNum').onclick = async () => {
   } catch (x) { err($('eNum'), 'No pudimos conectar. Intenta de nuevo.'); }
   finally { b.disabled = false; b.textContent = 'Continuar'; }
 };
-$('bOtro').onclick = () => { $('num').value = ''; $('tel').value = ''; $('cod').value = ''; err($('eDatos'), ''); $('aSin').hidden = true; ver('vNumero'); };
+$('bOtro').onclick = () => { $('num').value = ''; $('tel').value = ''; $('cod').value = ''; err($('eDatos'), ''); ver('vNumero'); };
 
 $('bAbrir').onclick = async () => {
   err($('eDatos'), '');
@@ -211,8 +210,7 @@ $('bAbrir').onclick = async () => {
   const tel = EMP.ct ? R.tel($('tel').value) : '';
   if (EMP.ct && !tel) return err($('eDatos'), 'Escribe tu celular a 10 dígitos.');
   const cod = F.pideCodigo ? $('cod').value.trim() : '';
-  if (cod && cod.length !== 6) return err($('eDatos'), 'El código de la pantalla tiene 6 dígitos.');
-  if (F.pideCodigo && !cod && $('aSin').hidden) { $('aSin').hidden = false; $('tAbrir').textContent = 'Continuar sin código'; return; }
+  if (F.pideCodigo && cod.length !== 6) return err($('eDatos'), 'Escribe el código de 6 dígitos que aparece en la pantalla del evento.');
   const b = $('bAbrir'); b.disabled = true; $('tAbrir').textContent = 'Validando…';
   try {
     const r = await registrar(tel, cod);
