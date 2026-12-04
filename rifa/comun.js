@@ -117,15 +117,22 @@
   /* Motor de sorteo (lo corre la pantalla con sesión master): procesa solicitudes una por una */
   R.procesarSolicitud = async (db, num, sol) => {
     const A = R.RAIZ;
-    const [emp, ya, prem, seq] = await Promise.all([db.get(`${A}/emp/${num}`), db.get(`${A}/gan/${num}`), db.get(`${A}/prem`), db.get(`${A}/seq`)]);
+    const [emp, ya] = await Promise.all([db.get(`${A}/emp/${num}`), db.get(`${A}/gan/${num}`)]);
     if (ya || !emp) { await db.set(`${A}/sol/${num}`, null); return null; }
-    const premio = R.elegir(prem, sol.nv);
+    // Aparta UNA pieza con transacción atómica: si otra persona tomó la última, se elige otro premio
+    let premio = null;
+    for (let i = 0; i < 8 && !premio; i++) {
+      const cand = R.elegir(await db.get(`${A}/prem`), sol.nv);
+      if (!cand) return null;
+      const r = await db.tx(`${A}/prem/${cand.id}/u`, u => ((u || 0) < cand.q ? (u || 0) + 1 : undefined));
+      if (r.ok) premio = cand;
+    }
     if (!premio) return null;
-    const s = (seq || 0) + 1, up = {};
+    const rs = await db.tx(`${A}/seq`, v => (v || 0) + 1);
+    const s = rs.val, up = {};
     up[`${A}/gan/${num}`] = { f: R.folio(s), s, n: emp.n, a: emp.a || '', nv: sol.nv, pn: premio.nv, pr: premio.n, pid: premio.id, t: db.TS };
-    up[`${A}/prem/${premio.id}/u`] = (premio.u || 0) + 1;
     up[`${A}/prem/${premio.id}/ult`] = num;
-    up[`${A}/seq`] = s; up[`${A}/seqU`] = num;
+    up[`${A}/seqU`] = num;
     up[`${A}/sol/${num}`] = null;
     await db.update(up);
     return up[`${A}/gan/${num}`];
@@ -143,7 +150,8 @@
       onAdd: (p, cb) => db.ref(p).on('child_added', s => cb(s.key, s.val())),
       onCambio: (p, cb) => db.ref(p).on('child_changed', s => cb(s.key, s.val())),
       update: o => db.ref().update(o),
-      set: (p, v) => db.ref(p).set(v)
+      set: (p, v) => db.ref(p).set(v),
+      tx: (p, fn) => db.ref(p).transaction(fn).then(r => ({ ok: r.committed, val: r.snapshot.val() }))
     };
   }
   async function sdk() {
@@ -193,7 +201,8 @@
       onAdd: (p, cb) => { const vistos = new Set(); const f = () => { const o = leer(p) || {}; Object.keys(o).sort((a, b) => (o[a].t || 0) - (o[b].t || 0)).forEach(k => { if (!vistos.has(k)) { vistos.add(k); cb(k, JSON.parse(JSON.stringify(o[k]))); } }); }; subs.push(f); f(); },
       onCambio: () => { },
       update: async o => { await new Promise(r => setTimeout(r, 300)); Object.entries(o).forEach(([p, v]) => escribir(p, v)); avisar(); },
-      set: async (p, v) => { escribir(p, v); avisar(); }
+      set: async (p, v) => { escribir(p, v); avisar(); },
+      tx: async (p, fn) => { const r = fn(leer(p) ?? null); if (r === undefined) return { ok: false, val: leer(p) ?? null }; escribir(p, r); avisar(); return { ok: true, val: r }; }
     };
     // datos de ejemplo
     const A = R.RAIZ;
