@@ -181,7 +181,8 @@ async function arrancar() {
   try { S.db = await R.dbMaster('Control de la rifa'); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="prueba" style="padding:14px;font-size:14px">' + R.esc(e.message) + '</div>'); return; }
   const db = S.db;
   db.on(A + '/config', v => { S.cfg = Object.assign({}, R.CONFIG_BASE, v || {}); if (!v) db.set(A + '/config', S.cfg); pintarCfg(); resumen(); });
-  db.on(A + '/emp', v => { S.emp = v || {}; resumen(); tablaEmp(); });
+  db.on(A + '/emp', v => { S.emp = v || {}; resumen(); tablaEmp(); const n = Object.keys(S.emp).length; if (S.cfg && S.cfg.nEmp !== n && v !== undefined) db.set(A + '/config/nEmp', n).catch(() => { }); });
+  db.get(A + '/prem/' + R.GRACIAS_ID).then(v => { if (!v) db.set(A + '/prem/' + R.GRACIAS_ID, R.GRACIAS); }).catch(() => { });
   db.on(A + '/empPriv', v => { S.priv = v || {}; tablaEmp(); tablaGan(); });
   db.on(A + '/prem', v => { S.prem = v || {}; tablaPre(); resumen(); });
   db.on(A + '/gan', v => { S.gan = v || {}; tablaGan(); resumen(); });
@@ -192,14 +193,17 @@ async function arrancar() {
 /* ---------- Resumen y configuración ---------- */
 function resumen() {
   const g = Object.values(S.gan), f = R.fase(S.cfg, S.db.ahora());
-  const por = n => g.filter(x => x.pn === n).length;
-  const quedan = Object.values(S.prem).reduce((s, p) => s + Math.max(0, (p.q || 0) - (p.u || 0)), 0);
+  const por = n => g.filter(x => x.pn === n && !x.g).length;
+  const quedan = R.restantes(S.prem);
   const nEmp = Object.keys(S.emp).length;
+  const pct = Math.round(R.probabilidad(S.prem, nEmp, g.length) * 100);
   $('estado').textContent = f.prueba ? 'Modo PRUEBA: el QR está abierto y los registros se marcan como prueba.' : { ANTES: 'En vivo · abre el sábado a la 1:00 pm.', EVENTO: 'En vivo · posada en curso.', POSTEVENTO: 'En vivo · solo premios Bronce hasta el lunes.', CERRADO: 'Rifa cerrada.' }[f.fase];
   $('kpis').innerHTML = [
     ['Registrados', g.length, nEmp ? Math.round(g.length / nEmp * 100) + '% de ' + nEmp + ' empleados' : 'Carga la lista de empleados'],
     ['Oro', por('ORO'), 'Premios entregados en sistema'], ['Plata', por('PLATA'), ''], ['Bronce', por('BRONCE'), ''],
-    ['Premios disponibles', quedan, quedan < nEmp - g.length ? 'Faltan premios para todos' : 'Alcanzan para todos'],
+    ['Premios disponibles', quedan, 'Para ' + Math.max(0, nEmp - g.length) + ' personas que faltan'],
+    ['Probabilidad de premio ahora', pct + '%', 'Unos ' + Math.round(pct / 10) + ' de cada 10 se llevan regalo'],
+    ['Gracias por participar', g.filter(x => x.g).length, 'Sin regalo, con mensaje navideño'],
     ['Entregados en mano', Object.keys(S.ent).length, 'Marcados en Ganadores']
   ].map(([t, v, s]) => `<div class="vidrio suave kpi"><small>${t}</small><b>${v}</b><span>${R.esc(s)}</span></div>`).join('');
 }
@@ -211,7 +215,7 @@ function pintarCfg() {
 document.querySelectorAll('#segModo button').forEach(b => b.onclick = () => document.querySelectorAll('#segModo button').forEach(x => x.setAttribute('aria-pressed', x === b)));
 $('bCfg').onclick = async () => {
   const modo = document.querySelector('#segModo button[aria-pressed=true]').dataset.v;
-  const c = { modo, np: $('np').value };
+  const c = { modo, np: $('np').value, nEmp: Object.keys(S.emp).length };
   ['ap', 'fo', 'fe', 'ci'].forEach(k => c[k] = deLocal($('h-' + k).value));
   if (!(c.ap < c.fo && c.fo <= c.fe && c.fe <= c.ci)) return toast('Revisa el orden de los horarios');
   if (modo === 'VIVO' && S.cfg.modo === 'PRUEBA' && Object.keys(S.gan).length && !await R.preguntar('Hay ' + Object.keys(S.gan).length + ' ganadores registrados. Si son de prueba, bórralos antes de pasar a En vivo.', 'Pasar a En vivo de todos modos', 'Regresar')) return;
@@ -304,7 +308,7 @@ $('tEmp').addEventListener('click', async e => {
 
 /* ---------- Premios ---------- */
 function tablaPre() {
-  const filas = Object.entries(S.prem).sort((a, b) => R.NIV.indexOf(a[1].nv) - R.NIV.indexOf(b[1].nv));
+  const filas = Object.entries(S.prem).filter(([, p]) => !p.g).sort((a, b) => R.NIV.indexOf(a[1].nv) - R.NIV.indexOf(b[1].nv));
   $('tPre').innerHTML = filas.map(([id, p]) => filaPre(id, p)).join('');
   sumaPre();
 }
@@ -318,7 +322,7 @@ function sumaPre() {
   const t = { ORO: 0, PLATA: 0, BRONCE: 0 };
   $('tPre').querySelectorAll('tr').forEach(tr => t[tr.querySelector('.pNv').value] += Number(tr.querySelector('.pQ').value) || 0);
   const tot = t.ORO + t.PLATA + t.BRONCE, nE = Object.keys(S.emp).length;
-  $('sumPre').innerHTML = `Oro ${t.ORO} · Plata ${t.PLATA} · Bronce ${t.BRONCE} · <b>Total ${tot}</b>` + (nE ? (tot >= nE ? ` <span class="ok">· alcanza para ${nE} empleados</span>` : ` <span class="mal">· faltan ${nE - tot} para ${nE} empleados</span>`) : '');
+  $('sumPre').innerHTML = `Oro ${t.ORO} · Plata ${t.PLATA} · Bronce ${t.BRONCE} · <b>Total ${tot}</b>` + (nE ? (tot >= nE ? ` <span class="ok">· alcanza para ${nE} empleados</span>` : ` · ${nE - tot} de ${nE} recibirán «Gracias por participar» (unos ${Math.round(tot / nE * 10)} de cada 10 ganan)`) : '');
 }
 $('bPre').onclick = async () => {
   const nuevo = {};
@@ -330,6 +334,7 @@ $('bPre').onclick = async () => {
     nuevo[id] = { nv: tr.querySelector('.pNv').value, n, q, u };
     if ((S.prem[id] || {}).ult) nuevo[id].ult = S.prem[id].ult;
   }
+  nuevo[R.GRACIAS_ID] = Object.assign({}, R.GRACIAS, S.prem[R.GRACIAS_ID] ? { u: S.prem[R.GRACIAS_ID].u || 0 } : {});
   await S.db.set(A + '/prem', nuevo); toast('Premios guardados');
 };
 
@@ -339,7 +344,7 @@ function tablaGan() {
   const filas = Object.entries(S.gan).map(([k, g]) => Object.assign({ k }, g)).sort((a, b) => b.t - a.t)
     .filter(g => !q || [g.f, g.k, g.n, nomC(g.k)].join(' ').toLowerCase().includes(q));
   $('tGan').innerHTML = filas.map(g => `<tr><td><b>${R.esc(g.f)}</b></td><td>${R.hora(g.t)}</td><td>${R.esc(g.k)}</td><td>${R.esc(nomC(g.k))}</td><td>${R.esc(g.a)}</td>
-    <td><span class="chip ${g.pn}" style="padding:4px 10px;font-size:11px">${R.NOM[g.pn]}</span></td><td>${R.esc(g.pr)}</td>
+    <td>${g.g ? '<span class="sub">—</span>' : `<span class="chip ${g.pn}" style="padding:4px 10px;font-size:11px">${R.NOM[g.pn]}</span>`}</td><td>${R.esc(g.pr)}</td>
     <td><input type="checkbox" data-k="${R.esc(g.k)}" ${S.ent[g.k] ? 'checked' : ''} aria-label="Entregado"></td></tr>`).join('') || '<tr><td colspan="8" class="sub">Sin ganadores todavía.</td></tr>';
 }
 $('busca').addEventListener('input', tablaGan);

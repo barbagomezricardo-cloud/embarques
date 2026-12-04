@@ -135,7 +135,7 @@
         <div><small>Folio</small><b id="rFolio"></b></div>
         <div style="text-align:right"><small>Hora</small><b id="rHora" style="font-size:18px"></b></div>
       </div>
-      <p class="nota">Toma captura de esta pantalla. Para recoger tu premio presenta el folio y tu gafete o INE. Tu nombre ya aparece en la pantalla del evento.</p>
+      <p class="nota" id="notaPremio">Toma captura de esta pantalla. Para recoger tu premio presenta el folio y tu gafete o INE. Tu nombre ya aparece en la pantalla del evento.</p>
     </div>
   </section>
 
@@ -248,8 +248,9 @@ async function registrar(tel, cod) {
 
   /* Bronce: se sortea aquí y el servidor valida inventario, folio, celular y horario */
   for (let i = 0; i < 4; i++) {
-    const [prem, seq] = await Promise.all([db.get(`${A}/prem`), db.get(`${A}/seq`)]);
-    const premio = R.elegir(prem, 'BRONCE');
+    const [prem, seq, gan] = await Promise.all([db.get(`${A}/prem`), db.get(`${A}/seq`), db.get(`${A}/gan`)]);
+    let premio = R.decidir(prem, (cfg && cfg.nEmp) || 0, Object.keys(gan || {}).length, 'BRONCE') ? R.elegir(prem, 'BRONCE') : null;
+    if (!premio) premio = R.premioGracias(prem);
     if (!premio) return { ok: false, msg: 'Ya no quedan premios disponibles. Acércate a Recursos Humanos.' };
     const { up, g } = R.armarRegistro({ db, num: NUM, emp: EMP, nv: 'BRONCE', premio, seq, th, dev, cod: '' });
     try { await db.update(up); g.t = db.ahora(); return { ok: true, g }; }
@@ -274,6 +275,15 @@ function esperarPremio() {
 
 function mostrar(g, yaTenia) {
   ver('vRegalo');
+  if (g.g) {
+    $('rNiv').className = 'chip'; $('rNiv').style.background = 'rgba(255,255,255,.9)'; $('rNiv').style.color = '#A80810'; $('rNiv').textContent = 'Gracias por participar';
+    $('rHola').textContent = (yaTenia ? g.n + ', este fue tu resultado:' : '¡Gracias por participar, ' + g.n + '!');
+    $('rPremio').textContent = '¡Feliz Navidad y próspero Año Nuevo!';
+    $('rFolio').textContent = g.f; $('rHora').textContent = g.t ? R.hora(g.t) : '';
+    $('notaPremio').textContent = 'Esta vez no te tocó regalo. Los 19 Hermanos te agradecen tu esfuerzo de todo el año.';
+    setTimeout(() => { $('regalo').classList.remove('agita'); $('regalo').classList.add('abierto'); $('abriendo').hidden = true; $('res').classList.add('ver'); }, yaTenia ? 300 : 1800);
+    return;
+  }
   $('rNiv').className = 'chip ' + g.pn; $('rNiv').textContent = 'Premio ' + R.NOM[g.pn];
   $('rHola').textContent = yaTenia ? g.n + ', este es tu premio:' : '¡Felicidades, ' + g.n + '! Ganaste:';
   $('rPremio').textContent = g.pr;

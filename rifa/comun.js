@@ -77,7 +77,7 @@
 
   /* Sorteo ponderado por existencias; si el nivel se agota baja al siguiente */
   R.elegir = (prem, nivel) => {
-    const lista = Object.entries(prem || {}).map(([id, p]) => Object.assign({ id }, p)).filter(p => p && p.n && p.nv);
+    const lista = Object.entries(prem || {}).map(([id, p]) => Object.assign({ id }, p)).filter(p => p && p.n && p.nv && !p.g);
     const orden = R.NIV.slice(R.NIV.indexOf(nivel));
     for (const nv of orden) {
       const pool = lista.filter(p => p.nv === nv && (p.q || 0) - (p.u || 0) > 0);
@@ -90,10 +90,19 @@
     return null;
   };
 
+  /* «Gracias por participar»: probabilidad de premio = premios que quedan ÷ personas que faltan */
+  R.GRACIAS_ID = 'gracias';
+  R.GRACIAS = { nv: 'BRONCE', n: 'Gracias por participar', q: 9999, u: 0, g: true };
+  R.restantes = (prem, nivel) => Object.values(prem || {}).filter(p => p && !p.g && (!nivel || [].concat(nivel).includes(p.nv))).reduce((s, p) => s + Math.max(0, (p.q || 0) - (p.u || 0)), 0);
+  R.probabilidad = (prem, nEmp, nGan, nivel) => { const quedan = R.restantes(prem, nivel), faltan = Math.max(1, (nEmp || 0) - (nGan || 0)); return Math.min(1, quedan / faltan); };
+  R.decidir = (prem, nEmp, nGan, nivel) => Math.random() < R.probabilidad(prem, nEmp, nGan, nivel);
+  R.premioGracias = prem => (prem && prem[R.GRACIAS_ID]) ? Object.assign({ id: R.GRACIAS_ID }, prem[R.GRACIAS_ID]) : null;
+
   /* Arma la escritura atómica de un ganador (la validan las reglas del servidor) */
   R.armarRegistro = ({ db, num, emp, nv, premio, seq, th, dev, cod }) => {
     const A = R.RAIZ, s = (seq || 0) + 1, up = {};
     const g = { f: R.folio(s), s, n: emp.n, a: emp.a || '', nv, pn: premio.nv, pr: premio.n, pid: premio.id, t: db.TS };
+    if (premio.g) g.g = true;
     up[`${A}/gan/${num}`] = g;
     up[`${A}/ganPriv/${num}`] = { th, dev, c: cod || '', t: db.TS };
     up[`${A}/tels/${th}`] = num;
@@ -121,16 +130,22 @@
     if (ya || !emp) { await db.set(`${A}/sol/${num}`, null); return null; }
     // Aparta UNA pieza con transacción atómica: si otra persona tomó la última, se elige otro premio
     let premio = null;
+    const [p0, empAll, ganAll] = await Promise.all([db.get(`${A}/prem`), db.get(`${A}/emp`), db.get(`${A}/gan`)]);
+    if (!R.decidir(p0, Object.keys(empAll || {}).length, Object.keys(ganAll || {}).length, R.NIV.slice(R.NIV.indexOf(sol.nv))) && R.premioGracias(p0)) {
+      const gr = R.premioGracias(p0);
+      const r = await db.tx(`${A}/prem/${gr.id}/u`, u => (u || 0) + 1);
+      if (r.ok) premio = gr;
+    }
     for (let i = 0; i < 8 && !premio; i++) {
       const cand = R.elegir(await db.get(`${A}/prem`), sol.nv);
-      if (!cand) return null;
+      if (!cand) { const gr = R.premioGracias(await db.get(`${A}/prem`)); if (!gr) return null; const r = await db.tx(`${A}/prem/${gr.id}/u`, u => (u || 0) + 1); if (r.ok) premio = gr; break; }
       const r = await db.tx(`${A}/prem/${cand.id}/u`, u => ((u || 0) < cand.q ? (u || 0) + 1 : undefined));
       if (r.ok) premio = cand;
     }
     if (!premio) return null;
     const rs = await db.tx(`${A}/seq`, v => (v || 0) + 1);
     const s = rs.val, up = {};
-    up[`${A}/gan/${num}`] = { f: R.folio(s), s, n: emp.n, a: emp.a || '', nv: sol.nv, pn: premio.nv, pr: premio.n, pid: premio.id, t: db.TS };
+    up[`${A}/gan/${num}`] = Object.assign({ f: R.folio(s), s, n: emp.n, a: emp.a || '', nv: sol.nv, pn: premio.nv, pr: premio.n, pid: premio.id, t: db.TS }, premio.g ? { g: true } : {});
     up[`${A}/prem/${premio.id}/ult`] = num;
     up[`${A}/seqU`] = num;
     up[`${A}/sol/${num}`] = null;
@@ -224,6 +239,8 @@
       ['BRONCE', 'Taza navideña con dulces', 20], ['BRONCE', 'Bulto Silver Kan', 15]];
     prem.forEach((p, i) => escribir(`${A}/prem/p${i + 1}`, { nv: p[0], n: p[1], q: p[2], u: 0 }));
     escribir(`${A}/cod`, { c: '482915', p: '000000', w: 0, t: Date.now() });
+    escribir(`${A}/prem/gracias`, R.GRACIAS);
+    escribir(`${A}/config/nEmp`, nombres.length);
     R._mock = db;
     return db;
   };

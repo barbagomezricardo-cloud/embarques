@@ -183,11 +183,11 @@ async function arrancar() {
   const inicial = await db.get(A + '/gan');
   const ord = Object.entries(inicial || {}).map(([k, g]) => Object.assign({ k }, g)).sort((a, b) => a.t - b.t);
   ord.slice(-9).forEach(g => feed(g, false));
-  ord.forEach(g => { S.tot[g.pn] = (S.tot[g.pn] || 0) + 1; }); S.n = ord.length; stats();
+  ord.forEach(g => { if (!g.g) S.tot[g.pn] = (S.tot[g.pn] || 0) + 1; }); S.n = ord.length; stats();
   const vistos = new Set(ord.map(g => g.k));
   db.onAdd(A + '/gan', (k, g) => {
     if (vistos.has(k)) return; vistos.add(k);
-    S.tot[g.pn] = (S.tot[g.pn] || 0) + 1; S.n++; stats();
+    if (!g.g) S.tot[g.pn] = (S.tot[g.pn] || 0) + 1; S.n++; stats();
     S.cola.push(g); siguiente();
   });
   S.listo = true;
@@ -267,19 +267,22 @@ function siguiente() {
 function revelar(g, rapido) {
   return new Promise(fin => {
     $('idle').classList.add('fuera'); $('reveal').classList.remove('fuera'); $('esc').classList.add('activo');
-    $('rChip').className = 'chip ' + g.pn; $('rChip').textContent = 'Premio ' + R.NOM[g.pn];
+    $('rChip').className = 'chip ' + (g.g ? '' : g.pn); $('rChip').style.background = g.g ? 'rgba(255,255,255,.92)' : ''; $('rChip').style.color = g.g ? '#A80810' : '';
+    $('rChip').textContent = g.g ? 'Gracias por participar' : 'Premio ' + R.NOM[g.pn];
+    document.querySelector('.reveal .lleva').textContent = g.g ? 'Los 19 Hermanos te desean' : 'se lleva';
     $('rArea').textContent = g.a || ''; $('rFol').textContent = g.f; $('rHora').textContent = g.t ? R.hora(g.t) : '';
     escribir($('rNom'), g.n, rapido ? 25 : 55);
     const pr = $('rPre'); pr.style.fontSize = 'calc(var(--u)*3.4)'; pr.classList.remove('listo'); pr.classList.add('girando');
-    const lista = Object.values(S.prem).map(p => p.n).filter(Boolean);
+    const lista = Object.values(S.prem).filter(p => !p.g).map(p => p.n).filter(Boolean);
     const dur = rapido ? 700 : 2000, t0 = performance.now(); let ult = 0;
     (function girar(t) {
       const k = (t - t0) / dur;
       if (t - ult > 50 + 250 * k * k && lista.length) { pr.textContent = lista[Math.floor(Math.random() * lista.length)]; ult = t; }
       if (k < 1) return requestAnimationFrame(girar);
-      pr.textContent = g.pr; pr.style.fontSize = g.pr.length > 26 ? 'calc(var(--u)*3.4)' : g.pr.length > 17 ? 'calc(var(--u)*4.2)' : '';
+      const fin_txt = g.g ? '¡Feliz Navidad y próspero Año Nuevo!' : g.pr;
+      pr.textContent = fin_txt; pr.style.fontSize = fin_txt.length > 26 ? 'calc(var(--u)*3.4)' : fin_txt.length > 17 ? 'calc(var(--u)*4.2)' : '';
       pr.classList.remove('girando'); pr.classList.add('listo');
-      R.confeti($('confeti'), g.pn, .36, .5);
+      if (!g.g) R.confeti($('confeti'), g.pn, .36, .5);
       setTimeout(fin, rapido ? 1600 : 4200);
     })(t0);
   });
@@ -288,10 +291,10 @@ function escribir(el, txt, vel) { el.textContent = ''; let i = 0; const id = set
 function feed(g, animado) {
   const ul = $('feed'); const v = ul.querySelector('.vacio'); if (v) v.remove();
   const li = document.createElement('li'); if (!animado) li.style.animation = 'none';
-  const d = document.createElement('span'); d.className = 'd ' + g.pn;
+  const d = document.createElement('span'); d.className = 'd ' + (g.g ? '' : g.pn); if (g.g) d.style.background = 'rgba(255,255,255,.5)';
   const m = document.createElement('div');
   const q = document.createElement('div'); q.className = 'q'; q.textContent = g.n + (g.a ? ' · ' + g.a : '');
-  const p = document.createElement('div'); p.className = 'p'; p.textContent = g.pr;
+  const p = document.createElement('div'); p.className = 'p'; p.textContent = g.g ? 'Gracias por participar' : g.pr;
   m.append(q, p);
   const h = document.createElement('span'); h.className = 'h'; h.textContent = g.t ? R.hora(g.t) : '';
   li.append(d, m, h); ul.prepend(li);
