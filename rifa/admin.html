@@ -97,9 +97,34 @@
   <section data-s="emp" hidden>
     <div class="vidrio sec">
       <h2>Empleados que pueden participar</h2>
-      <p class="sub">Copia desde Excel las columnas <b>Número · Nombre completo · Área · Celular</b> (el celular es opcional pero recomendado) y pégalas aquí. Si un empleado tiene celular cargado, <b>solo con ese celular</b> puede registrarse: nadie puede usar su número desde otro teléfono. El celular se guarda cifrado; ni la pantalla ni los demás lo ven.</p>
-      <textarea id="txtEmp" placeholder="1001	María Guadalupe Hernández López	Producción	3312345678"></textarea>
-      <div class="fila"><button class="btn fantasma" id="bPrev">Revisar</button><button class="btn" id="bEmp" disabled>Reemplazar lista de empleados</button><span class="sub" id="prevEmp"></span></div>
+      <p class="sub" id="resEmp"></p>
+      <div class="grid2" style="margin-top:14px">
+        <div class="vidrio suave kpi"><small>Desde tu app de RH</small><span style="display:block;margin:6px 0 12px">Toma a los colaboradores <b>activos</b> con su número de nómina, nombre, departamento y teléfono si lo tiene.</span><button class="btn peq" id="bRH">Traer de RH</button></div>
+        <div class="vidrio suave kpi"><small>Desde Excel</small><span style="display:block;margin:6px 0 12px">Copia las columnas <b>Número · Nombre · Área · Celular</b> (celular opcional) y pégalas abajo.</span><button class="btn peq fantasma" id="bVerPegar">Pegar de Excel</button></div>
+      </div>
+      <div id="cajaPegar" hidden>
+        <textarea id="txtEmp" style="margin-top:12px" placeholder="1001	María Guadalupe Hernández López	Producción	3312345678"></textarea>
+        <div class="fila"><button class="btn fantasma" id="bPrev">Revisar lo pegado</button></div>
+      </div>
+      <div id="prev" class="aviso" hidden></div>
+    </div>
+
+    <div class="vidrio sec">
+      <h2>Agregar un empleado a mano</h2>
+      <p class="sub">Para quien no aparezca en la lista. Si ya existe ese número, se actualizan sus datos.</p>
+      <div class="grid2">
+        <label class="campo"><span>Número de nómina</span><input id="mNum" inputmode="numeric" autocomplete="off"></label>
+        <label class="campo"><span>Nombre completo</span><input id="mNom" autocomplete="off"></label>
+        <label class="campo"><span>Área</span><input id="mArea" autocomplete="off" list="areas"></label>
+        <label class="campo"><span>Celular (opcional)</span><input id="mTel" inputmode="tel" autocomplete="off"></label>
+      </div>
+      <datalist id="areas"></datalist>
+      <div class="fila"><button class="btn" id="bMan">Guardar empleado</button><span class="sub" id="mRes"></span></div>
+    </div>
+
+    <div class="vidrio sec">
+      <div class="fila" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Lista cargada</h2>
+        <label class="campo" style="margin:0;min-width:240px"><input id="buscaEmp" placeholder="Buscar número o nombre"></label></div>
       <div class="tabla" id="tEmp"></div>
     </div>
   </section>
@@ -128,7 +153,7 @@
     </div>
     <div class="vidrio sec">
       <h2>Ganadores</h2>
-      <div class="fila"><label class="campo" style="margin:0;flex:1;min-width:220px"><input id="busca" placeholder="Buscar folio, número o nombre"></label><button class="btn fantasma" id="bCsv">Copiar como tabla para Excel</button></div>
+      <div class="fila"><label class="campo" style="margin:0;flex:1;min-width:220px"><input id="busca" placeholder="Buscar folio, número o nombre"></label><button class="btn fantasma" id="bCsv">Copiar para Excel</button></div>
       <div class="tabla"><table><thead><tr><th>Folio</th><th>Hora</th><th>Número</th><th>Nombre</th><th>Área</th><th>Nivel</th><th>Premio</th><th>Entregado</th></tr></thead><tbody id="tGan"></tbody></table></div>
     </div>
   </section>
@@ -189,11 +214,11 @@ $('bCfg').onclick = async () => {
   const c = { modo, np: $('np').value };
   ['ap', 'fo', 'fe', 'ci'].forEach(k => c[k] = deLocal($('h-' + k).value));
   if (!(c.ap < c.fo && c.fo <= c.fe && c.fe <= c.ci)) return toast('Revisa el orden de los horarios');
-  if (modo === 'VIVO' && Object.keys(S.gan).length && !confirm('Hay ' + Object.keys(S.gan).length + ' ganadores registrados. ¿Son pruebas que debes borrar antes de pasar a En vivo?\n\nAceptar = pasar a En vivo de todos modos.')) return;
+  if (modo === 'VIVO' && S.cfg.modo === 'PRUEBA' && Object.keys(S.gan).length && !await R.preguntar('Hay ' + Object.keys(S.gan).length + ' ganadores registrados. Si son de prueba, bórralos antes de pasar a En vivo.', 'Pasar a En vivo de todos modos', 'Regresar')) return;
   await S.db.set(A + '/config', c); toast('Configuración guardada');
 };
 $('bReset').onclick = async () => {
-  if (!confirm('Se borrarán todos los ganadores, folios, celulares usados y entregas. ¿Continuar?')) return;
+  if (!await R.preguntar('Se borrarán todos los ganadores, folios, celulares usados y entregas. Los empleados y premios se conservan.', 'Borrar')) return;
   const up = {};
   ['gan', 'ganPriv', 'sol', 'tels', 'dev', 'seq', 'seqU', 'entregas', 'cod'].forEach(k => up[`${A}/${k}`] = null);
   Object.keys(S.prem).forEach(id => { up[`${A}/prem/${id}/u`] = 0; up[`${A}/prem/${id}/ult`] = null; });
@@ -201,26 +226,81 @@ $('bReset').onclick = async () => {
 };
 
 /* ---------- Empleados ---------- */
-$('bPrev').onclick = () => {
-  const filas = $('txtEmp').value.split(/\r?\n/).map(l => l.split(/\t|;|,(?=\S)/).map(x => x.trim())).filter(r => r[0] && r[1]);
-  const vistos = new Set(), dup = [], lista = [];
-  filas.forEach(r => { const n = R.norm(r[0]); if (!n || /^n[uú]m/i.test(r[0])) return; if (vistos.has(n)) dup.push(n); vistos.add(n); lista.push({ num: n, nombre: r[1], area: r[2] || '', tel: R.tel(r[3]) }); });
+function mostrarPrevia(lista, origen) {
+  const vistos = new Set(), dup = [];
+  lista = lista.filter(e => { if (!e.num || !e.nombre) return false; if (vistos.has(e.num)) { dup.push(e.num); return false; } vistos.add(e.num); return true; });
   S.preEmp = lista;
-  const conTel = lista.filter(x => x.tel).length;
-  $('prevEmp').innerHTML = `${lista.length} empleados · ${conTel} con celular` + (dup.length ? ` · <span class="mal">repetidos: ${R.esc(dup.join(', '))}</span>` : '');
-  $('bEmp').disabled = !lista.length || dup.length > 0;
-};
-$('bEmp').onclick = async () => {
-  if (!S.preEmp || !confirm('Se reemplazará la lista completa de empleados (' + S.preEmp.length + '). ¿Continuar?')) return;
-  const emp = {}, priv = {};
-  for (const e of S.preEmp) { emp[e.num] = { n: R.corto(e.nombre), a: e.area }; priv[e.num] = { nc: e.nombre }; if (e.tel) priv[e.num].th = await R.hashTel(e.tel); }
-  await S.db.update({ [`${A}/emp`]: emp, [`${A}/empPriv`]: priv });
-  $('txtEmp').value = ''; $('bEmp').disabled = true; $('prevEmp').textContent = ''; toast('Empleados cargados');
-};
-function tablaEmp() {
-  const ks = Object.keys(S.emp).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-  $('tEmp').innerHTML = ks.length ? `<table><thead><tr><th>Número</th><th>Nombre</th><th>Se muestra como</th><th>Área</th></tr></thead><tbody>${ks.slice(0, 400).map(k => { const e = S.emp[k]; return `<tr><td>${R.esc(k)}</td><td>${R.esc(nomC(k))}</td><td>${R.esc(e.n)}</td><td>${R.esc(e.a)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="sub" style="padding:14px">Aún no hay empleados cargados.</p>';
+  const nuevos = lista.filter(e => !S.emp[e.num]).length, conTel = lista.filter(e => e.tel).length;
+  const box = $('prev'); box.hidden = false;
+  box.innerHTML = `<b>${R.esc(origen)}:</b> ${lista.length} empleados · ${nuevos} nuevos · ${lista.length - nuevos} ya estaban · ${conTel} con celular` +
+    (dup.length ? `<br><span class="mal">Números repetidos (se tomó el primero): ${R.esc(dup.slice(0, 15).join(', '))}</span>` : '') +
+    `<div class="fila"><button class="btn peq" id="bMerge">Agregar o actualizar estos</button><button class="btn peq fantasma" id="bReemp">Reemplazar toda la lista</button><button class="btn peq fantasma" id="bCancel">Cancelar</button></div>`;
+  $('bMerge').onclick = () => guardarEmps(false);
+  $('bReemp').onclick = () => guardarEmps(true);
+  $('bCancel').onclick = () => { box.hidden = true; S.preEmp = null; };
 }
+async function guardarEmps(reemplazar) {
+  const lista = S.preEmp; if (!lista || !lista.length) return;
+  const ganadores = Object.keys(S.gan).filter(k => !lista.some(e => e.num === k));
+  if (reemplazar && !await R.preguntar(`Se reemplazará la lista completa por estos ${lista.length} empleados.` + (ganadores.length ? ` ${ganadores.length} ganadores ya registrados no vienen en la lista nueva; su premio se conserva.` : ''), 'Reemplazar')) return;
+  const up = {};
+  if (reemplazar) { up[`${A}/emp`] = null; up[`${A}/empPriv`] = null; }
+  for (const e of lista) {
+    up[`${A}/emp/${e.num}`] = { n: R.corto(e.nombre), a: e.area || '', ct: !!e.tel };
+    up[`${A}/empPriv/${e.num}`] = e.tel ? { nc: e.nombre, th: await R.hashTel(e.tel) } : { nc: e.nombre };
+  }
+  if (reemplazar) { await S.db.update({ [`${A}/emp`]: null, [`${A}/empPriv`]: null }); delete up[`${A}/emp`]; delete up[`${A}/empPriv`]; }
+  await S.db.update(up);
+  $('prev').hidden = true; S.preEmp = null; $('txtEmp').value = ''; $('cajaPegar').hidden = true;
+  toast(lista.length + ' empleados guardados');
+}
+$('bRH').onclick = async () => {
+  const b = $('bRH'); b.disabled = true; b.textContent = 'Leyendo RH…';
+  try {
+    const v = await S.db.get('rh/empleados');
+    if (!v) throw new Error('vacio');
+    const lista = Object.values(v).filter(e => e && e.estatus !== 'baja').map(e => ({ num: R.norm(e.num), nombre: String(e.nombre || '').trim(), area: e.depto || '', tel: R.tel(e.tel) }));
+    const sinNum = Object.values(v).filter(e => e && e.estatus !== 'baja' && !R.norm(e.num)).length;
+    const prov = Object.values(v).filter(e => e && e.estatus !== 'baja' && e.numProv).length;
+    mostrarPrevia(lista, 'App de RH' + (sinNum ? ` (${sinNum} activos sin número de nómina no se incluyen)` : ''));
+    if (prov) $('prev').insertAdjacentHTML('afterbegin', `<p class="mal" style="margin-bottom:8px"><b>Ojo:</b> ${prov} de estos números son <b>provisionales</b> en RH; tus colaboradores no los conocen. Para la rifa conviene usar los números reales de nómina (Pegar de Excel).</p>`);
+  } catch (e) {
+    const box = $('prev'); box.hidden = false;
+    box.innerHTML = '<span class="mal">No pude leer tu app de RH desde aquí.</span> Puede ser que tu usuario no tenga rol master en RH o que la plantilla aún no esté cargada ahí. Usa <b>Pegar de Excel</b> con tu archivo de RH del ERP.';
+  } finally { b.disabled = false; b.textContent = 'Traer de RH'; }
+};
+$('bVerPegar').onclick = () => { $('cajaPegar').hidden = false; $('txtEmp').focus(); };
+$('bPrev').onclick = () => {
+  const filas = $('txtEmp').value.split(/\r?\n/).map(l => l.split(/\t|;/).map(x => x.trim())).filter(r => r[0] && r[1] && !/^n[uú]m/i.test(r[0]));
+  mostrarPrevia(filas.map(r => ({ num: R.norm(r[0]), nombre: r[1], area: r[2] || '', tel: R.tel(r[3]) })), 'Excel');
+};
+$('bMan').onclick = async () => {
+  const num = R.norm($('mNum').value), nombre = $('mNom').value.trim().replace(/\s+/g, ' '), area = $('mArea').value.trim(), telTxt = $('mTel').value.trim(), tel = R.tel(telTxt);
+  const out = $('mRes');
+  if (!num) return out.innerHTML = '<span class="mal">Falta el número de nómina.</span>';
+  if (nombre.split(' ').length < 2) return out.innerHTML = '<span class="mal">Escribe nombre y apellido.</span>';
+  if (telTxt && !tel) return out.innerHTML = '<span class="mal">El celular debe tener 10 dígitos.</span>';
+  const existe = S.emp[num];
+  if (existe && !await R.preguntar(`El número ${num} ya existe (${(S.priv[num] || {}).nc || existe.n}). ¿Actualizar sus datos?`, 'Actualizar')) return;
+  const priv = { nc: nombre }; if (tel) priv.th = await R.hashTel(tel); else if (existe && (S.priv[num] || {}).th) priv.th = S.priv[num].th;
+  await S.db.update({ [`${A}/emp/${num}`]: { n: R.corto(nombre), a: area, ct: !!priv.th }, [`${A}/empPriv/${num}`]: priv });
+  ['mNum', 'mNom', 'mArea', 'mTel'].forEach(k => $(k).value = '');
+  out.innerHTML = `<span class="ok">${R.esc(nombre)} (${R.esc(num)}) ya puede participar.</span>`;
+};
+$('buscaEmp').addEventListener('input', () => tablaEmp());
+function tablaEmp() {
+  const q = $('buscaEmp').value.trim().toLowerCase();
+  const ks = Object.keys(S.emp).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).filter(k => !q || (k + ' ' + nomC(k)).toLowerCase().includes(q));
+  const tot = Object.keys(S.emp).length, conTel = Object.values(S.emp).filter(e => e.ct).length;
+  $('resEmp').innerHTML = tot ? `<b>${tot}</b> empleados cargados · ${conTel} con celular (solo pueden registrarse con ese celular) · ${tot - conTel} se registran con su número de nómina, el QR y el código de pantalla.` : 'Aún no hay empleados. Tráelos de tu app de RH, pégalos de Excel o agrégalos a mano.';
+  $('areas').innerHTML = [...new Set(Object.values(S.emp).map(e => e.a).filter(Boolean))].map(a => `<option value="${R.esc(a)}">`).join('');
+  $('tEmp').innerHTML = ks.length ? `<table><thead><tr><th>Número</th><th>Nombre</th><th>En pantalla</th><th>Área</th><th>Celular</th><th></th></tr></thead><tbody>${ks.slice(0, 500).map(k => { const e = S.emp[k]; return `<tr><td>${R.esc(k)}</td><td>${R.esc(nomC(k))}</td><td>${R.esc(e.n)}</td><td>${R.esc(e.a)}</td><td>${e.ct ? 'Sí' : '—'}</td><td>${S.gan[k] ? '<span class="sub">Ya ganó</span>' : `<button class="btn peq fantasma" data-quitar="${R.esc(k)}">Quitar</button>`}</td></tr>`; }).join('')}</tbody></table>` : `<p class="sub" style="padding:14px">${q ? 'Sin resultados.' : 'Sin empleados.'}</p>`;
+}
+$('tEmp').addEventListener('click', async e => {
+  const k = e.target.dataset.quitar; if (!k) return;
+  if (!await R.preguntar(`¿Quitar a ${nomC(k)} (${k}) de la rifa?`, 'Quitar')) return;
+  await S.db.update({ [`${A}/emp/${k}`]: null, [`${A}/empPriv/${k}`]: null }); toast('Empleado quitado');
+});
 
 /* ---------- Premios ---------- */
 function tablaPre() {
@@ -266,7 +346,9 @@ $('busca').addEventListener('input', tablaGan);
 $('tGan').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; S.db.set(`${A}/entregas/${k}`, e.target.checked ? { t: S.db.TS } : null); });
 $('bCsv').onclick = async () => {
   const L = [['Folio', 'Hora', 'Número', 'Nombre', 'Área', 'Nivel', 'Premio', 'Entregado']].concat(Object.entries(S.gan).sort((a, b) => a[1].t - b[1].t).map(([k, g]) => [g.f, R.hora(g.t), k, nomC(k), g.a, R.NOM[g.pn], g.pr, S.ent[k] ? 'Sí' : 'No']));
-  try { await navigator.clipboard.writeText(L.map(r => r.join('\t')).join('\n')); toast('Copiado: pégalo en Excel'); } catch (e) { toast('No se pudo copiar'); }
+  const txt = L.map(r => r.join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Copiado: pégalo en Excel'); }
+  catch (e) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + txt.replace(/\t/g, ',')], { type: 'text/csv' })); a.download = 'ganadores-rifa-2026.csv'; a.click(); toast('Descargando ganadores-rifa-2026.csv'); }
 };
 $('bAsist').onclick = async () => {
   const num = R.norm($('aNum').value); const out = $('aRes'); out.textContent = '';
@@ -278,6 +360,7 @@ $('bAsist').onclick = async () => {
   const nv = $('aNv').value || (f.pideCodigo ? f.nivelCon : 'BRONCE');
   const tel = R.tel($('aTel').value);
   const th = tel ? await R.hashTel(tel) : 'rh-' + num;
+  if (tel && (S.priv[num] || {}).th && S.priv[num].th !== th && !await R.preguntar('Ese celular no coincide con el que RH tiene para este empleado. ¿Registrar de todos modos?', 'Registrar')) return;
   if (tel && await S.db.get(`${A}/tels/${th}`)) return out.textContent = 'Ese celular ya se usó en otro registro.';
   const premio = R.elegir(S.prem, nv); if (!premio) return out.textContent = 'Ya no quedan premios.';
   const { up, g } = R.armarRegistro({ db: S.db, num, emp, nv, premio, seq: await S.db.get(A + '/seq'), th, dev: 'rh-' + num, cod: 'RH' });

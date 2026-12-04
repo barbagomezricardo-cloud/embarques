@@ -19,7 +19,9 @@ QR → `https://barbagomezricardo-cloud.github.io/embarques/rifa/`
 1. **Subir la carpeta.** En github.com/barbagomezricardo-cloud/embarques → *Add file → Upload files* → arrastra la carpeta `rifa` completa → *Commit changes*. En 1–2 minutos queda publicada.
 2. **Reglas de Firebase.** Consola de Firebase → Realtime Database → **Reglas**. Abre `reglas-rifa.json`, copia el bloque `"rifa26": { … }` y pégalo dentro de `"rules"`, junto a los que ya tienes (`licencia`, `inv`, `rh`, etc.), separado con una coma. → **Publicar**. No borres ni modifiques las reglas que ya existen.
 3. **Admin.** Abre `…/embarques/rifa/admin.html` con tu usuario master.
-   - **Empleados:** copia de Excel *Número · Nombre · Área · Celular* y pégalo. Con celular, ese empleado **solo** puede registrarse desde su celular.
+   - **Empleados:** botón **Traer de RH** (toma a los activos de tu app de RH con número de nómina, nombre, departamento y teléfono), o **Pegar de Excel** (*Número · Nombre · Área · Celular*), o **Agregar a mano** a quien falte. Puedes agregar o actualizar sin borrar lo que ya está.
+     - Con celular en RH: ese empleado solo puede registrarse con ese celular.
+     - Sin celular: se registra con su número de nómina + QR + código de pantalla (un registro por número y por teléfono).
    - **Premios:** captura los reales por nivel. El total debe alcanzar para todos.
 4. **Prueba completa (modo Prueba):** abre `pantalla.html` en la compu del proyector y escanea el cartel con tu celular: usa tu número, tu celular y el código de la pantalla.
 5. **Viernes en la noche:** en Admin, *Borrar ganadores de prueba* y cambia a **En vivo**.

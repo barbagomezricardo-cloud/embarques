@@ -50,6 +50,19 @@
   R.cargar = src => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); });
   R.sellos = (pre = '') => `<div class="sellos"><span><img src="${pre}img/logo-19h.png" alt="Los 19 Hermanos"></span><span><img src="${pre}img/logo-petfood.png" alt="División Pet Food"></span></div>`;
 
+  /* Ventana de confirmación propia (los cuadros del navegador se bloquean en algunas vistas) */
+  R.preguntar = (msg, si = 'Aceptar', no = 'Cancelar') => new Promise(ok => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(42,2,6,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
+    d.innerHTML = '<div class="vidrio" role="dialog" aria-modal="true" style="max-width:440px;width:100%;padding:24px"><p style="font:700 17px/1.45 var(--f)"></p><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap"><button class="btn fantasma" data-r="0"></button><button class="btn" data-r="1"></button></div></div>';
+    d.querySelector('p').textContent = msg;
+    d.querySelector('[data-r="0"]').textContent = no; d.querySelector('[data-r="1"]').textContent = si;
+    d.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b || e.target === d) { d.remove(); ok(!!b && b.dataset.r === '1'); } });
+    document.body.appendChild(d); d.querySelector('[data-r="1"]').focus();
+  });
+  /* Huella de identidad: celular cifrado si RH lo tiene; si no, el número de nómina */
+  R.huella = async (num, tel) => tel ? R.hashTel(tel) : 'n-' + num;
+
   /* Fase según la configuración y la hora del SERVIDOR */
   R.fase = (cfg, t) => {
     cfg = Object.assign({}, R.CONFIG_BASE, cfg || {});
@@ -187,7 +200,16 @@
     escribir(A + '/config', Object.assign({}, R.CONFIG_BASE, { modo: 'PRUEBA', np: 'ORO' }));
     const nombres = ['MARÍA GUADALUPE HERNÁNDEZ', 'JOSÉ LUIS RAMÍREZ', 'ANA KAREN TORRES', 'JUAN CARLOS MÉNDEZ', 'ROSA ELENA CASTILLO', 'MIGUEL ÁNGEL FLORES', 'DIANA LAURA ORTIZ', 'FERNANDO RUIZ', 'PATRICIA JIMÉNEZ', 'LUIS ALBERTO VEGA', 'CLAUDIA MORALES', 'JORGE SÁNCHEZ', 'VERÓNICA DÍAZ', 'HÉCTOR ROMERO', 'ALEJANDRA CRUZ', 'ARTURO NAVARRO', 'SANDRA LÓPEZ', 'RAÚL GUTIÉRREZ', 'MÓNICA REYES', 'ERNESTO PADILLA'];
     const areas = ['Producción', 'Almacén', 'Calidad', 'Ventas', 'Mantenimiento', 'Embarques', 'Administración'];
-    nombres.forEach((n, i) => escribir(`${A}/emp/${1001 + i}`, { n: R.corto(n), a: areas[i % areas.length] }));
+    nombres.forEach((n, i) => {
+      escribir(`${A}/emp/${1001 + i}`, { n: R.corto(n), a: areas[i % areas.length], ct: i < 3 });
+      escribir(`${A}/empPriv/${1001 + i}`, { nc: n });
+    });
+    // tres empleados de ejemplo con celular en RH: 3310001001, 3310001002, 3310001003
+    [1001, 1002, 1003].forEach(n => R.hashTel('33' + '1000' + n).then(h => escribir(`${A}/empPriv/${n}/th`, h)));
+    // copia de ejemplo de tu app de RH (rh/empleados)
+    [['e1', '1001', 'MARÍA GUADALUPE HERNÁNDEZ', 'Producción', '3310001001', 'activo'], ['e2', '1021', 'GABRIELA PONCE ARIAS', 'Calidad', '', 'activo'],
+     ['e3', '1022', 'OMAR VILLASEÑOR', 'Almacén', '3312223344', 'activo'], ['e4', '0999', 'EX COLABORADOR EJEMPLO', 'Ventas', '', 'baja']]
+      .forEach(([k, num, nombre, depto, tel, estatus]) => escribir(`rh/empleados/${k}`, { num, nombre, depto, tel, estatus }));
     const prem = [['ORO', 'Pantalla 55"', 2], ['ORO', 'Freidora de aire', 4], ['ORO', 'Bocina Bluetooth', 5], ['ORO', 'Tarjeta de regalo $1,000', 6],
       ['PLATA', 'Tarjeta de regalo $500', 10], ['PLATA', 'Cafetera', 6], ['PLATA', 'Cobija térmica', 10], ['PLATA', 'Despensa navideña', 12],
       ['BRONCE', 'Taza navideña con dulces', 20], ['BRONCE', 'Bulto Silver Kan', 15]];

@@ -105,9 +105,11 @@
     <p class="hola">Hola, <em id="nombre"></em></p>
     <p class="lead" id="lDatos">Confirma tu celular y escribe el código que aparece en la pantalla del evento.</p>
     <div class="vidrio tarjeta">
+      <div id="cajaTel">
       <label class="campo"><span>Tu celular (10 dígitos)</span>
         <input id="tel" inputmode="tel" autocomplete="tel" placeholder="33 0000 0000" maxlength="14"></label>
-      <p class="ayuda">Un celular por persona. Debe ser el que tienes registrado en Recursos Humanos.</p>
+      <p class="ayuda">Debe ser el celular que tienes registrado en Recursos Humanos.</p>
+      </div>
       <label class="campo" id="cajaCod"><span>Código de la pantalla</span>
         <input id="cod" inputmode="numeric" autocomplete="one-time-code" placeholder="······" maxlength="6"></label>
       <p class="ayuda" id="ayCod">Cambia cada 2 minutos. Si no estás en la posada, déjalo vacío.</p>
@@ -193,17 +195,21 @@ $('bNum').onclick = async () => {
     if (!e) return err($('eNum'), 'No encontramos ese número de empleado. Verifícalo o acércate a Recursos Humanos.');
     err($('eNum'), ''); NUM = n; EMP = e;
     $('nombre').textContent = e.n;
-    ver('vDatos'); setTimeout(() => $('tel').focus(), 250);
+    $('cajaTel').hidden = !e.ct;
+    $('lDatos').textContent = !F.pideCodigo ? 'La posada ya terminó: participas por un premio del nivel para quienes no pudieron asistir.'
+      : e.ct ? 'Confirma tu celular y escribe el código que aparece en la pantalla del evento.' : 'Escribe el código que aparece en la pantalla del evento.';
+    if (!e.ct && !F.pideCodigo) $('cajaCod').parentElement.hidden = true;
+    ver('vDatos'); setTimeout(() => (e.ct ? $('tel') : $('cod')).focus(), 250);
   } catch (x) { err($('eNum'), 'No pudimos conectar. Intenta de nuevo.'); }
   finally { b.disabled = false; b.textContent = 'Continuar'; }
 };
-$('bOtro').onclick = () => { $('num').value = ''; $('tel').value = ''; $('cod').value = ''; err($('eDatos'), ''); ver('vNumero'); };
+$('bOtro').onclick = () => { $('num').value = ''; $('tel').value = ''; $('cod').value = ''; err($('eDatos'), ''); $('aSin').hidden = true; ver('vNumero'); };
 
 $('bAbrir').onclick = async () => {
   err($('eDatos'), '');
   if (intentos.bloqueado()) return err($('eDatos'), 'Demasiados intentos fallidos en este celular. Espera 10 minutos.');
-  const tel = R.tel($('tel').value);
-  if (!tel) return err($('eDatos'), 'Escribe tu celular a 10 dígitos.');
+  const tel = EMP.ct ? R.tel($('tel').value) : '';
+  if (EMP.ct && !tel) return err($('eDatos'), 'Escribe tu celular a 10 dígitos.');
   const cod = F.pideCodigo ? $('cod').value.trim() : '';
   if (cod && cod.length !== 6) return err($('eDatos'), 'El código de la pantalla tiene 6 dígitos.');
   if (F.pideCodigo && !cod && $('aSin').hidden) { $('aSin').hidden = false; $('tAbrir').textContent = 'Continuar sin código'; return; }
@@ -217,10 +223,11 @@ $('bAbrir').onclick = async () => {
 };
 
 async function registrar(tel, cod) {
-  const th = await R.hashTel(tel), dev = R.dispositivo();
+  const th = await R.huella(NUM, tel), dev = R.dispositivo();
+  if (!db.real && tel) { const pr = await db.get(`${A}/empPriv/${NUM}`); if (pr && pr.th && pr.th !== th) return { ok: false, msg: 'Ese celular no coincide con el que tienes en Recursos Humanos. (Demo: 1001 usa 3310001001)' }; }
   // Avisos claros antes de intentar (el servidor vuelve a validar todo)
   const [usadoTel, usadoDev] = await Promise.all([db.get(`${A}/tels/${th}`), db.get(`${A}/dev/${dev}`)]);
-  if (usadoTel && usadoTel !== NUM) return { ok: false, msg: 'Este celular ya se usó para otro registro. Cada persona registra con su propio celular.' };
+  if (usadoTel && usadoTel !== NUM) return { ok: false, msg: 'Este celular ya se usó para otro registro.' };
   if (usadoDev && usadoDev !== NUM) return { ok: false, msg: 'Desde este teléfono ya se registró otra persona. Si alguien necesita ayuda, puede acudir a la mesa de Recursos Humanos.' };
   if (usadoTel === NUM) { const ya = await db.get(`${A}/gan/${NUM}`); return ya ? { ok: true, ya: true, g: ya } : esperarPremio(); }
   const cfg = await db.get(`${A}/config`);
@@ -235,7 +242,7 @@ async function registrar(tel, cod) {
     catch (e) {
       const ya = await db.get(`${A}/gan/${NUM}`); if (ya) return { ok: true, ya: true, g: ya };
       if (await db.get(`${A}/tels/${th}`) === NUM) return esperarPremio();
-      return { ok: false, msg: 'No pudimos validar tu registro. Revisa el código de la pantalla (cambia cada 2 minutos) y que el celular sea el que tienes registrado en Recursos Humanos.' };
+      return { ok: false, msg: 'No pudimos validar tu registro. Revisa el código de la pantalla (cambia cada 2 minutos)' + (EMP.ct ? ' y que el celular sea el que tienes registrado en Recursos Humanos.' : '.') };
     }
     if (!db.real) setTimeout(async () => { const s = await db.get(`${A}/sol/${NUM}`); if (s) R.procesarSolicitud(db, NUM, s); }, 1200);
     return esperarPremio();
@@ -252,7 +259,7 @@ async function registrar(tel, cod) {
       const ya = await db.get(`${A}/gan/${NUM}`);
       if (ya) return { ok: true, ya: true, g: ya };
       if (i < 3) { await new Promise(r => setTimeout(r, 300 + Math.random() * 700)); continue; }   // alguien tomó el mismo premio al mismo tiempo
-      return { ok: false, msg: 'No pudimos validar tu registro. Revisa que el celular sea el que tienes registrado en Recursos Humanos.' };
+      return { ok: false, msg: EMP.ct ? 'No pudimos validar tu registro. Revisa que el celular sea el que tienes registrado en Recursos Humanos.' : 'No pudimos validar tu registro. Intenta de nuevo o acude a la mesa de Recursos Humanos.' };
     }
   }
 }
