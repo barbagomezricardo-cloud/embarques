@@ -373,7 +373,7 @@ $('bAsist').onclick = async () => {
     await S.db.update(up);
     const g = await R.procesarSolicitud(S.db, num, { nv });
     if (!g) return out.textContent = 'Ya no quedan premios.';
-    out.innerHTML = `<span class="ok">${R.esc(emp.n)} ganó <b>${R.esc(g.pr)}</b> · folio ${g.f}</span>`; $('aNum').value = ''; $('aTel').value = '';
+    out.innerHTML = g.g ? `<span class="ok">${R.esc(emp.n)}: «Gracias por participar» · folio ${g.f}</span>` : `<span class="ok">${R.esc(emp.n)} ganó <b>${R.esc(g.pr)}</b> · folio ${g.f}</span>`; $('aNum').value = ''; $('aTel').value = '';
   } catch (e) { out.textContent = 'No se pudo registrar: ' + e.message; }
 };
 
