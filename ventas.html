@@ -2808,12 +2808,40 @@ function _extraKg(name){var n=String(name||'').toUpperCase().replace(/(\d+(?:\.\
 // con kilo extra tiene su propia clave, y la clave base la decide el producto normal (no un
 // promo/bonificación ni una variante con extra). Dentro del mismo nivel sigue ganando el último.
 function costMap(){const arr=getCostos();const m={},pri={};arr.forEach(x=>{const k=_famKey(x.name),e=_extraKg(x.name),promo=/^\s*(PROMOCION|BONIFICACION)/i.test(String(x.name||''));
-  const v={costo:+x.costo||0,precio:+x.precio||0,name:x.name,code:x.code||''};
+  const v={costo:+x.costo||0,precio:+x.precio||0,planta:+x.planta||0,diamante:+x.diamante||0,name:x.name,code:x.code||''};
   const put=(key,score)=>{if(pri[key]==null||score>=pri[key]){m[key]=v;pri[key]=score;}};
   if(e){ put(k+'+'+e, promo?1:2); put(k, 0); }      // la variante con extra solo llena la base si no hay otra cosa
   else put(k, promo?1:2);
 });return m;}
 function _costOf(CM,name){var e=_extraKg(name);return (e&&CM[_famKey(name)+'+'+e])||CM[_famKey(name)];}
+// ====== FLETE: separarlo de la venta de producto (dic-2026) ======
+// Odoo trae el flete MEZCLADO en el precio del saco (no viene como concepto aparte). Si se deja
+// dentro de la venta, el margen se infla: se cuenta el ingreso del flete pero no lo que cuesta el
+// camión (ese costo NO está en el costo del saco). Regla: lo cobrado ARRIBA del precio de planta
+// que le corresponde al cliente es flete, y se reporta aparte.
+//  · Modo 'planta' (hoy): precio de planta = Lista 1 de cada producto (editable en ⚙ Costos y precios).
+//  · Modo 'niveles' (cuando Odoo ya tenga las 5 listas escalonadas): precio de planta = precio
+//    Diamante del producto × (1 + sobreprecio de la lista que le toca al nivel del cliente).
+//  · Modo 'off': no se separa (la venta queda tal cual la factura).
+// El cálculo es por cliente, producto y mes (con el monto real que trae el reporte de Odoo).
+const PLANTA_DEF={'MIBOOB|20':258,'PETFOOD|20':224,'SILVERKAN|25':350,'SILVERKAN|25+1':350,'SILVERKAN|5':77,
+  'CACHORRO|20':357,'CACHORRO|5':105,'KANKAN|25':336,'KANKAN|20':272,'CAT|5':128,'CAT|15':341,
+  'PREMIUM|20':439.66,'PREMIUM|25':500,'PREMIUM|25+2':580};
+const FLETE_CFG_DEF={modo:'planta',sobre:{DIAMANTE:0,PLATINO:2.5,ORO:5,PLATA:7,GENERAL:9},
+  lista:{DIAMANTE_PLUS:'DIAMANTE',DIAMANTE:'DIAMANTE',PLATINO:'PLATINO',ORO:'ORO',PLATA:'PLATA',BRONCE:'GENERAL',COBRE:'GENERAL',INICIAL:'GENERAL'}};
+function getFleteCfg(){let o=null;try{o=JSON.parse(localStorage.getItem('fleteCfg04mas')||'null');}catch(e){}
+  const d=JSON.parse(JSON.stringify(FLETE_CFG_DEF));
+  if(o&&typeof o==='object'){if(o.modo)d.modo=o.modo;Object.assign(d.sobre,o.sobre||{});Object.assign(d.lista,o.lista||{});}
+  return d;}
+function saveFleteCfg(o){try{localStorage.setItem('fleteCfg04mas',JSON.stringify(o));}catch(e){}}
+function setFleteModo(v){const o=getFleteCfg();o.modo=v;saveFleteCfg(o);renderRentabilidad();}
+function setFleteSobre(li,v){const o=getFleteCfg();o.sobre[li]=parseFloat(v)||0;saveFleteCfg(o);renderRentabilidad();}
+function _plantaDef(name){const k=_famKey(name),e=_extraKg(name);return (e&&PLANTA_DEF[k+'+'+e])||PLANTA_DEF[k]||0;}
+function precioPlantaCliente(c,name,cc){const cfg=getFleteCfg();if(cfg.modo==='off')return 0;
+  if(cfg.modo==='niveles'){const d=+(cc&&cc.diamante)||0;
+    if(d>0){const niv=String((c&&c.nivel)||'INICIAL').toUpperCase().replace(/\s+/g,'_');const li=cfg.lista[niv]||'GENERAL';return d*(1+(+cfg.sobre[li]||0)/100);}}
+  return (+(cc&&cc.planta)||0)||_plantaDef(name)||(+(cc&&cc.precio)||0);}
+function fleteDe(c,name,cc,sac,realV){if(!(sac>0)||!(realV>0))return 0;const ref=precioPlantaCliente(c,name,cc);if(!(ref>0))return 0;return Math.max(0,realV-sac*ref);}
 function setCosto(i,field,val){const arr=getCostos();if(!arr[i])return;arr[i][field]=(field==='name'?val:(parseFloat(val)||0));saveCostos(arr);renderRentabilidad();}
 function addCostoProd(name){const arr=getCostos();arr.push({code:'',name:(name||'NUEVO PRODUCTO'),costo:0,precio:0});saveCostos(arr);renderRentabilidad();}
 function resetCostos(){if(!confirm('¿Restaurar los costos y precios a los valores originales (jul-2026)?'))return;localStorage.removeItem('costos04mas');renderRentabilidad();}
@@ -2944,8 +2972,8 @@ function renderRentabilidad(){
   // dos cálculos distintos que no coincidían entre sí (los KPIs de arriba usaban la tasa vigente
   // hoy × TODA la venta del periodo Ene-Sep; la tabla "mes a mes" de abajo ya calculaba bien mes
   // por mes). Ahora todo sale de la misma fuente y los números cuadran entre secciones y pestañas.
-  let TR=0,TC=0,TCL=0; const byV={}; const cli=[]; const sinCosto={}; const byProd={}; const byProdPromo={};
-  const MM={}; const _ens=(m)=>MM[m]||(MM[m]={rev:0,cost:0,psac:0,pcost:0,disc:0,descW:0});
+  let TR=0,TC=0,TCL=0,TFL=0; const byV={}; const cli=[]; const sinCosto={}; const byProd={}; const byProdPromo={};
+  const MM={}; const _ens=(m)=>MM[m]||(MM[m]={rev:0,cost:0,psac:0,pcost:0,disc:0,descW:0,flete:0});
   // psacM: cuántos SACOS (no $) se regalaron cada mes, sin importar el periodo — antes este
   // dato se quedaba en 0 siempre porque nadie lo sumaba (la columna "Sacos regalados" de la
   // tabla mes a mes salía vacía todo el tiempo, incluso cuando sí se habían dado).
@@ -2959,7 +2987,7 @@ function renderRentabilidad(){
     if(RENT_VF&&(c.vendedor||'(sin asignar)')!==RENT_VF)continue;
     if(RENT_EST&&(c.estado||'(sin estado)')!==RENT_EST)continue;
     const pm=c.prodMes||{}; const pmv=pmvOf(c);
-    const revM={},costM={};
+    const revM={},costM={},fleM={};
     // Ingreso: usa el $ REAL facturado (Odoo) cuando el reporte lo trae; si no, cae al precio de lista estimado.
     for(const p in pm){ const cc=_costOf(CM,p); const mo=pm[p]; const mov=pmv[p]||{};
       let sacTot=0; for(const m in mo) sacTot+=mo[m]||0;
@@ -2971,7 +2999,9 @@ function renderRentabilidad(){
         // meses con Cant. facturada>0, así que en la práctica coinciden).
         const _allK=new Set([...Object.keys(mo||{}),...Object.keys(mov||{})]);
         _allK.forEach(k=>{ const sac=mo[k]||0; const realV=mov[k]||0; if(sac<=0&&realV<=0)return;
-          const pv=_tieneRealRENT?realV:sac*cc.precio;
+          const fl=_tieneRealRENT?fleteDe(c,p,cc,sac,realV):0;   // flete cobrado dentro del precio (se reporta aparte)
+          const pv=_tieneRealRENT?realV-fl:sac*cc.precio;
+          if(fl>0){ fleM[k]=(fleM[k]||0)+fl; byProd[p].flete=(byProd[p].flete||0)+fl; }
           revM[k]=(revM[k]||0)+pv; costM[k]=(costM[k]||0)+sac*cc.costo;
           byProd[p].sac+=sac; byProd[p].rev+=pv; byProd[p].cost+=sac*cc.costo; }); }
       else { sinCosto[p]=(sinCosto[p]||0)+sacTot; } }
@@ -2991,7 +3021,7 @@ function renderRentabilidad(){
     allM.forEach(k=>{
       const kk=+k, rv=revM[k]||0, cs=costM[k]||0, pc=promoM[k]||0, psc=promoSacM[k]||0;
       rev+=rv; cost+=cs; promoCost+=pc;
-      const o=_ens(kk); o.rev+=rv; o.cost+=cs; o.pcost+=pc; o.psac+=psc;
+      const o=_ens(kk); o.rev+=rv; o.cost+=cs; o.pcost+=pc; o.psac+=psc; const fl=fleM[k]||0; o.flete+=fl; TFL+=fl;
       // El % de descuento se calcula desde MDESC en adelante, pero eso NO significa que ya
       // nadie reciba sacos de regalo: los clientes bloqueados (pestaña Clientes) siguen sin
       // % y, cuando se les da algo, es sacos — por eso o.pcost se sigue sumando siempre,
@@ -3057,6 +3087,16 @@ function renderRentabilidad(){
      :DATA.tieneMontoReal
        ?'<div style="font-size:.72rem;color:var(--kt8A5000);margin-bottom:6px">⚠ El ingreso de este reporte usa el monto facturado real de Odoo, pero <b>CON IVA</b> (no trae la columna Subtotal) — el margen puede salir un poco optimista. Sube el export con la columna Subtotal para verlo sin IVA.</div>'
        :'<div style="font-size:.72rem;color:var(--kt5A4E42);margin-bottom:6px">ℹ Este reporte no trae la columna de monto facturado — el ingreso se calcula con tu <b>precio de lista</b> (estimado). Sube el export con la columna de $ para ver el ingreso real.</div>';
+  { const fc=getFleteCfg();
+    const selF='<select onchange="setFleteModo(this.value)" style="background:var(--kbFBF7F2);color:var(--kt281E12);border:1px solid var(--kd2563EB);border-radius:6px;padding:2px 6px;font-size:.72rem">'
+      +[['planta','Sí · lo cobrado arriba de la Lista 1 (planta) es flete'],['niveles','Sí · lo cobrado arriba de la lista del nivel del cliente es flete (5 listas)'],['off','No separar (venta = factura)']]
+        .map(o=>'<option value="'+o[0]+'"'+(fc.modo===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+    h+='<div style="background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:10px;padding:9px 12px;margin:8px 0;font-size:.72rem;color:var(--kt281E12)">🚚 <b>Separar el flete de la venta:</b> '+selF
+      +'<div style="font-size:.68rem;color:var(--kt5A4E42);margin-top:4px">Odoo trae el flete dentro del precio del saco. Si se deja como venta, el margen se infla (el camión no está en el costo del saco). '
+      +(fc.modo==='niveles'?'Precio de planta = precio Diamante del producto (⚙ Costos y precios) × sobreprecio de la lista del nivel: '
+          +['DIAMANTE','PLATINO','ORO','PLATA','GENERAL'].map(li=>li.charAt(0)+li.slice(1).toLowerCase()+' <input type="number" step="0.25" value="'+(fc.sobre[li]||0)+'" onchange="setFleteSobre(\''+li+'\',this.value)" style="width:48px;font-size:.68rem;padding:1px 4px;border:1px solid var(--kdEADFD3);border-radius:4px">%').join(' · ')
+          +' (Inicial, Cobre y Bronce compran en General).'
+        :fc.modo==='planta'?'Precio de planta = Lista 1 de cada producto, editable en ⚙ Costos y precios (columna "Precio planta"). Cuando Odoo tenga las 5 listas, cambie a la segunda opción.':'')+'</div></div>'; }
   // filtros
   const opt=(arr,sel)=>'<option value="">Todos</option>'+arr.map(x=>'<option'+(x===sel?' selected':'')+'>'+x+'</option>').join('');
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 4px">'+
@@ -3066,7 +3106,8 @@ function renderRentabilidad(){
   h+='<div style="font-size:.68rem;color:var(--kt6F6357);margin-bottom:10px">Estos dos filtros aplican a todos los KPIs, a la tabla mes a mes y a las tablas de abajo.</div>';
   // KPIs — totales de TODO el periodo del reporte
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
-     +kpi(_money(TR),DATA.tieneSubtotalSinIva?'Ingreso total (real facturado, sin IVA)':DATA.tieneMontoReal?'Ingreso total (real facturado, con IVA)':'Ingreso total (precio lista)')
+     +kpi(_money(TR),(TFL>0?'Venta de producto, sin flete ':'Ingreso total ')+(DATA.tieneSubtotalSinIva?'(real facturado, sin IVA)':DATA.tieneMontoReal?'(real facturado, con IVA)':'(precio lista)'))
+     +(TFL>0?kpi(_money(TFL)+' · '+(TR+TFL>0?TFL/(TR+TFL)*100:0).toFixed(1)+'%','🚚 Flete cobrado (aparte, no es margen de producto)','#1F4E8C'):'')
      +kpi(_money(TGM)+' · '+pP(TGM).toFixed(1)+'%','Margen bruto total')
      +kpi('-'+_money(TPROMO+TDISC)+' · '+pP(TPROMO+TDISC).toFixed(1)+'%','💰 Costo total del programa (regalo + descuento)','#8A5000')
      +kpi(_money(TGM-TPROMO-TDISC)+' · '+(TR>0?(TGM-TPROMO-TDISC)/TR*100:0).toFixed(1)+'%','Margen NETO total, real',_pctCol(TR>0?(TGM-TPROMO-TDISC)/TR*100:0,RENT_THR))+'</div>';
@@ -3134,11 +3175,12 @@ function renderRentabilidad(){
       let tend='—';
       if(prevNetoPct!==null){ const d=netoPct-prevNetoPct; tend='<span style="color:'+(d>=0?'var(--kt1D7A45)':'var(--ktA80810)')+'">'+(d>=0?'▲':'▼')+' '+(d>=0?'+':'')+d.toFixed(1)+'pp</span>'; }
       prevNetoPct=netoPct;
-      try{window.RENT_RES.meses.push({mes:+m,esquema:nuevo?'DESCUENTO':'REGALO',venta:o.rev,margenBruto:bRuta,margenBrutoPct:bRutaPct,sacosRegalados:o.psac,costoRegalados:o.pcost,descPromPct:o.disc>0?descProm:null,costoDescuento:o.disc,costoTotal:dado,costoTotalPct:pctD,margenNeto:neto,margenNetoPct:netoPct});}catch(e){}
+      try{window.RENT_RES.meses.push({mes:+m,esquema:nuevo?'DESCUENTO':'REGALO',venta:o.rev,fleteCobrado:o.flete,margenBruto:bRuta,margenBrutoPct:bRutaPct,sacosRegalados:o.psac,costoRegalados:o.pcost,descPromPct:o.disc>0?descProm:null,costoDescuento:o.disc,costoTotal:dado,costoTotalPct:pctD,margenNeto:neto,margenNetoPct:netoPct});}catch(e){}
       filas+='<tr style="border-top:1px solid var(--kdEADFD3)">'
         +'<td style="padding:6px 8px;color:var(--kt281E12);font-weight:700">'+MES_NOM[m]+'</td>'
         +'<td style="text-align:center"><span style="background:'+(nuevo?'var(--kbFBF7F2)':'var(--kbFBF7F2)')+';color:'+(nuevo?'var(--kt1F4E8C)':'var(--kt8A5000)')+';border-radius:5px;padding:1px 7px;font-size:.66rem;font-weight:700">'+(nuevo?'DESCUENTO':'REGALO')+'</span></td>'
         +'<td style="text-align:right;color:var(--kt281E12)">'+_money(o.rev)+'</td>'
+        +'<td style="text-align:right;color:var(--kt1F4E8C)">'+(o.flete>0?_money(o.flete):'—')+'</td>'
         +'<td style="text-align:right;color:var(--kt281E12)">'+_money(bRuta)+' <span style="color:var(--kt6F6357)">· '+bRutaPct.toFixed(1)+'%</span></td>'
         +'<td style="text-align:right;color:var(--kt5A4E42)">'+(o.psac>0?fmt(Math.round(o.psac)):'—')+'</td>'
         +'<td style="text-align:right;color:'+(o.pcost>0?'var(--ktA80810)':'var(--kt281E12)')+'">'+(o.pcost>0?'-'+_money(o.pcost):'—')+'</td>'
@@ -3168,13 +3210,14 @@ function renderRentabilidad(){
       h+='<div style="background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:.78rem;color:var(--kt281E12)">Todavía no hay ventas cargadas '+rangoN+', así que aún no hay nada que comparar con el periodo de regalos ('+pctA.toFixed(2)+'% de la venta).</div>';
     }
     h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.73rem;min-width:980px"><thead><tr style="color:var(--kt5A4E42)">'
-      +'<th style="text-align:left;padding:6px 8px">Mes</th><th style="text-align:center">Esquema</th><th style="text-align:right">Venta ('+(DATA.tieneSubtotalSinIva?'real facturada, sin IVA':DATA.tieneMontoReal?'real facturada, con IVA':'precio lista')+')</th>'
+      +'<th style="text-align:left;padding:6px 8px">Mes</th><th style="text-align:center">Esquema</th><th style="text-align:right">Venta '+(TFL>0?'producto ':'')+'('+(DATA.tieneSubtotalSinIva?'real facturada, sin IVA':DATA.tieneMontoReal?'real facturada, con IVA':'precio lista')+')</th><th style="text-align:right">Flete cobrado</th>'
       +'<th style="text-align:right">Margen bruto</th><th style="text-align:right">Sacos regalados</th><th style="text-align:right">Costo regalados</th><th style="text-align:right">Desc. promedio</th><th style="text-align:right">Costo descuento %</th>'
       +'<th style="text-align:right">Costo total</th><th style="text-align:right">Margen NETO</th><th style="text-align:right">vs mes ant.</th></tr></thead><tbody>'+filas;
     const tRev=aRev+nRev, tDado=aDado+nDado, tCost=aCost+nCost, tBruta=tRev-tCost, tNeto=tBruta-tDado;
     const tPcost=aDado+nPromoDado, tDisc=nDiscDado;   // aDado en el periodo viejo es puro sacos (disc=0 ahí)
     h+='<tr style="background:var(--kbFFFFFF);font-weight:800;color:var(--kt281E12)"><td style="padding:6px 8px">TOTAL</td><td></td>'
       +'<td style="text-align:right">'+_money(tRev)+'</td>'
+      +'<td style="text-align:right">'+_money(TFL)+'</td>'
       +'<td style="text-align:right">'+_money(tBruta)+' · '+(tRev>0?(tBruta/tRev*100).toFixed(1):'0')+'%</td>'
       +'<td></td>'
       +'<td style="text-align:right">-'+_money(tPcost)+'</td><td></td>'
@@ -3355,8 +3398,8 @@ function renderRentabilidad(){
   const arr=getCostos();
   h+='<details '+(RENT_EDIT_OPEN?'open':'')+' ontoggle="RENT_EDIT_OPEN=this.open" style="margin-top:18px"><summary style="cursor:pointer;font-weight:800;color:var(--gold-t);font-size:.85rem">⚙ Costos y precios (editable · solo en tu tablero)</summary>';
   h+='<div style="font-size:.7rem;color:var(--kt5A4E42);margin:6px 0 8px">Actualiza cuando cambien tus costos o precios. Se guarda solo en este navegador. <button onclick="resetCostos()" style="background:var(--kbF3ECE4);color:var(--kt281E12);border:none;border-radius:6px;padding:2px 8px;font-size:.68rem;cursor:pointer;margin-left:6px">Restaurar originales</button></div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:.72rem"><thead><tr style="color:var(--kt5A4E42)"><th style="text-align:left;padding:5px 7px">Producto</th><th style="text-align:right">Costo</th><th style="text-align:right">Precio</th><th style="text-align:right">Margen</th></tr></thead><tbody>';
-  arr.forEach((x,i)=>{const u=(+x.precio||0)-(+x.costo||0);const mp=(+x.precio>0)?u/(+x.precio)*100:0;h+='<tr style="border-top:1px solid var(--kdEADFD3)"><td style="padding:4px 7px"><input value="'+(x.name||'').replace(/"/g,'&quot;')+'" onchange="setCosto('+i+',\'name\',this.value)" style="width:98%;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem"></td><td style="text-align:right"><input type="number" value="'+(x.costo||0)+'" onchange="setCosto('+i+',\'costo\',this.value)" style="width:78px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem;text-align:right"></td><td style="text-align:right"><input type="number" value="'+(x.precio||0)+'" onchange="setCosto('+i+',\'precio\',this.value)" style="width:78px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem;text-align:right"></td><td style="text-align:right;font-weight:700;color:'+(mp>=20?'var(--kt1D7A45)':(mp>=15?'var(--kt8A5000)':'var(--ktA80810)'))+'">'+mp.toFixed(1)+'%</td></tr>';});
+  h+='<table style="width:100%;border-collapse:collapse;font-size:.72rem"><thead><tr style="color:var(--kt5A4E42)"><th style="text-align:left;padding:5px 7px">Producto</th><th style="text-align:right">Costo</th><th style="text-align:right">Precio</th><th style="text-align:right" title="Precio máximo de planta sin flete (hoy la Lista 1). Lo que se cobre arriba se toma como flete.">Precio planta (sin flete)</th><th style="text-align:right" title="Precio Diamante de la escalera. Se usa cuando el flete se calcula con las 5 listas.">Precio Diamante (escalera)</th><th style="text-align:right">Margen</th></tr></thead><tbody>';
+  arr.forEach((x,i)=>{const u=(+x.precio||0)-(+x.costo||0);const mp=(+x.precio>0)?u/(+x.precio)*100:0;h+='<tr style="border-top:1px solid var(--kdEADFD3)"><td style="padding:4px 7px"><input value="'+(x.name||'').replace(/"/g,'&quot;')+'" onchange="setCosto('+i+',\'name\',this.value)" style="width:98%;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem"></td><td style="text-align:right"><input type="number" value="'+(x.costo||0)+'" onchange="setCosto('+i+',\'costo\',this.value)" style="width:78px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem;text-align:right"></td><td style="text-align:right"><input type="number" value="'+(x.precio||0)+'" onchange="setCosto('+i+',\'precio\',this.value)" style="width:78px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem;text-align:right"></td><td style="text-align:right"><input type="number" value="'+(+x.planta||_plantaDef(x.name)||'')+'" onchange="setCosto('+i+',\'planta\',this.value)" style="width:78px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem;text-align:right"></td><td style="text-align:right"><input type="number" value="'+(+x.diamante||'')+'" placeholder="—" onchange="setCosto('+i+',\'diamante\',this.value)" style="width:78px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:5px;color:var(--kt281E12);padding:3px 6px;font-size:.72rem;text-align:right"></td><td style="text-align:right;font-weight:700;color:'+(mp>=20?'var(--kt1D7A45)':(mp>=15?'var(--kt8A5000)':'var(--ktA80810)'))+'">'+mp.toFixed(1)+'%</td></tr>';});
   h+='</tbody></table></details>';
   box.innerHTML=h;
   try{renderCierreMes();}catch(e){}
