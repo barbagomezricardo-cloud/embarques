@@ -1780,10 +1780,53 @@ function dlBlob(b,n){ const a=document.createElement('a'); a.href=URL.createObje
 function normalize(arr){ arr.forEach((r,i)=>{ if(!r.id)r.id='r'+i+'_'+Math.random().toString(36).slice(2,6); }); return arr; }
 function saveCfgLocal(){} // noop placeholder to keep render happy
 function persistCfg(){ CFG=sinViejos(CFG); try{ localStorage.setItem(CFG_KEY,JSON.stringify(CFG)); }catch(e){} if(fb&&fbCfg){ fbCfg.set(sanitize(CFG)); } }
-function persist(id,rec){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); }catch(e){} if(fb&&fbData&&rec){ fbData.child(id).set(sanitize(rec)); } }
-function persistDelete(id){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); }catch(e){} if(fb&&fbData){ fbData.child(id).remove(); } }
+/* ===== Cola de sincronización: nada se queda solo en este equipo sin avisar =====
+   Cada alta/cambio/borrado entra a una cola guardada en el equipo y sale de ella SOLO cuando la nube
+   confirma. Si la nube no responde (sin internet, sesión vencida, sin permiso), aparece un aviso rojo
+   con el número de embarques sin subir, se reintenta solo cada 20 s y al volver la conexión, y la
+   página avisa antes de cerrarse. Mientras estén en la cola, se siguen viendo aunque la nube no los traiga. */
+const PEND_KEY='progEmbarques_pend_v1';
+let PEND={}, SYNC_ERR='', _syncOn=null; const _enVuelo=new Set();
+try{ PEND=JSON.parse(localStorage.getItem(PEND_KEY)||'{}')||{}; }catch(e){ PEND={}; }
+function pendGuardar(){ try{ localStorage.setItem(PEND_KEY,JSON.stringify(PEND)); }catch(e){} syncUI(); }
+function pendN(){ return Object.keys(PEND).length; }
+function syncMotivo(e){ const m=(e&&(e.code||e.message))||String(e||''); if(/permission|PERMISSION_DENIED/i.test(m)) return 'tu sesión venció o tu usuario no tiene permiso de guardar en la nube'; if(/network|offline|disconnect/i.test(m)) return 'no hay internet'; return m||'la nube no respondió'; }
+function pendSubir(id){
+  const it=PEND[id]; if(!it) return Promise.resolve();
+  if(!(fb&&fbData)){ SYNC_ERR=SYNC_ERR||'este equipo no está conectado a la nube'; syncUI(); return Promise.resolve(); }
+  if(_enVuelo.has(id)) return Promise.resolve(); _enVuelo.add(id);
+  const t=it.ts, op=it.op==='del'?fbData.child(id).remove():fbData.child(id).set(sanitize(it.rec));
+  return Promise.race([op,new Promise((_,no)=>setTimeout(()=>no(new Error('network: la nube no confirmó en 20 s')),20000))])
+    .then(()=>{ _enVuelo.delete(id); if(PEND[id]&&PEND[id].ts===t){ delete PEND[id]; } else if(PEND[id]) pendSubir(id); if(!pendN()) SYNC_ERR=''; pendGuardar(); })
+    .catch(e=>{ _enVuelo.delete(id); SYNC_ERR=syncMotivo(e); console.warn('sync',id,e&&e.message); syncUI(); });
+}
+function pendFlush(){ Object.keys(PEND).forEach(pendSubir); }
+function pendAplicar(arr){ // lo que sigue en cola manda sobre lo que trae la nube (para que no "desaparezca" en pantalla)
+  if(!pendN()) return arr; const m=new Map(arr.map(r=>[r.id,r]));
+  Object.entries(PEND).forEach(([id,it])=>{ if(it.op==='del') m.delete(id); else if(it.rec) m.set(id,it.rec); });
+  return [...m.values()];
+}
+function syncUI(){
+  let b=document.getElementById('syncBar');
+  const n=pendN(), ct=document.getElementById('connTxt');
+  if(ct){ if(n&&SYNC_ERR) setConn('local','Sin guardar en la nube'); else if(!n&&ct.textContent==='Sin guardar en la nube') setConn('online','Nube conectada'); }
+  if(!n){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('div'); b.id='syncBar'; b.style.cssText='position:sticky;top:0;z-index:9999;background:#B00020;color:#fff;padding:10px 14px;font:600 14px/1.35 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.25)'; document.body.prepend(b); }
+  const peds=Object.values(PEND).map(it=>it.rec&&it.rec.pedido).filter(Boolean).slice(0,6).join(', ');
+  const ses=/sesión|permiso/.test(SYNC_ERR);
+  b.innerHTML='<span style="font-size:20px">⚠️</span><span style="flex:1;min-width:240px"><b>'+n+' embarque'+(n>1?'s':'')+' NO '+(n>1?'se han':'se ha')+' subido a la nube</b>'+(peds?' ('+peds+(n>6?'…':'')+')':'')+'. Cargadores y los demás equipos todavía no '+(n>1?'los':'lo')+' ven. '+(SYNC_ERR?'Motivo: '+SYNC_ERR+'. ':'Subiendo… ')+'No cierres esta página.</span>'+
+    '<button type="button" style="background:#fff;color:#B00020;border:0;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer" onclick="pendFlush()">Reintentar ahora</button>'+
+    (ses?'<button type="button" style="background:#fff;color:#B00020;border:0;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer" onclick="location.reload()">Volver a entrar</button>':'')+
+    '<button type="button" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer" onclick="exportJSON()">💾 Descargar respaldo</button>';
+}
+window.addEventListener('beforeunload',e=>{ if(pendN()){ e.preventDefault(); e.returnValue=''; return ''; } });
+window.addEventListener('online',()=>pendFlush());
+setInterval(()=>{ if(pendN()) pendFlush(); },20000);
+document.addEventListener('DOMContentLoaded',syncUI);
+function persist(id,rec){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); }catch(e){} if(!rec) return; PEND[id]={op:'set',rec:sanitize(rec),ts:Date.now()}; pendGuardar(); pendSubir(id); }
+function persistDelete(id){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); }catch(e){} PEND[id]={op:'del',ts:Date.now()}; pendGuardar(); pendSubir(id); }
 // Nunca reemplaza el nodo completo: escribe embarque por embarque (update), así no puede borrar nada.
-function persistAll(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); localStorage.setItem(CFG_KEY,JSON.stringify(CFG)); }catch(e){} if(fb&&fbData&&DATA.length){ const o={}; DATA.forEach(r=>o[r.id]=sanitize(r)); fbData.update(o); persistCfg(); } }
+function persistAll(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); localStorage.setItem(CFG_KEY,JSON.stringify(CFG)); }catch(e){} if(fb&&fbData&&DATA.length){ const o={}; DATA.forEach(r=>o[r.id]=sanitize(r)); fbData.update(o).catch(e=>{ SYNC_ERR=syncMotivo(e); DATA.forEach(r=>{ PEND[r.id]={op:'set',rec:sanitize(r),ts:Date.now()}; }); pendGuardar(); }); persistCfg(); } }
 
 /* ================= RESPALDOS (anti-borrado) =================
    · Cada día, el primer equipo de Programación/báscula que abre guarda una foto de /embarques en
@@ -1882,7 +1925,7 @@ function initFirebase(){
   if(!CFG.firebase || !CFG.firebase.databaseURL){ setConn('local','Local'); document.getElementById('footer').textContent='Programador de embarques · modo local. Conecta Firebase en ⚙ Configuración para sincronizar con la app de cargadores.'; return; }
   loadFbScripts(()=>{
     try{
-      if(!fb){ fb = Acceso19H.app(); if(!fb){ setConn('local','Sin sesión'); return; } }   // Acceso 19H: la misma app donde entraste (lleva tu sesión a la base)
+      if(!fb){ fb = Acceso19H.app(); if(!fb){ setConn('local','Sin sesión'); SYNC_ERR='no hay sesión abierta: vuelve a entrar'; syncUI(); return; } }   // Acceso 19H: la misma app donde entraste (lleva tu sesión a la base)
       const db = firebase.database(fb);
       fbData = db.ref('embarques'); fbResp = db.ref('respaldos/embarques'); fbCfg = db.ref('config'); fbAudit = db.ref('audit'); fbFlota = db.ref('flota'); fbProy = db.ref('skan/_proyeccion'); fbProyEdit = db.ref('skan/_proyedit'); fbCuad = db.ref('skan/_cuadre');
       setConn('online','Conectando…');
@@ -1900,8 +1943,15 @@ function initFirebase(){
       let _primeraNube=true;
       fbData.on('value', snap=>{ const val=snap.val();
         if(_primeraNube){ _primeraNube=false; const n=val?Object.keys(val).length:0; guardarPrevio(n); respaldoDiario(val||{}); }
-        if(val){ DATA=normalize(Object.values(val)); render(); }
-        else { DATA=[]; render(); } setConn('online','Nube conectada'); document.getElementById('footer').textContent='Programador de embarques · sincronizado en tiempo real con la app de cargadores (Firebase).'; });
+        if(val){ DATA=pendAplicar(normalize(Object.values(val))); render(); }
+        else { DATA=pendAplicar([]); render(); } setConn('online','Nube conectada'); if(pendN()) setTimeout(pendFlush,0); document.getElementById('footer').textContent='Programador de embarques · sincronizado en tiempo real con la app de cargadores (Firebase).'; },
+        err=>{ // la nube cortó la lectura (sesión vencida o sin permiso): antes esto pasaba en silencio
+          console.error('embarques:',err&&err.message); SYNC_ERR=syncMotivo(err); setConn('local','Sin conexión a la nube'); syncUI();
+          toast('⚠ Se perdió la conexión con la nube: '+SYNC_ERR+'. Lo que captures se guarda en este equipo y se sube al volver a entrar.',8000); });
+      // estado real de la conexión (no solo «la primera vez que bajó»)
+      db.ref('.info/connected').on('value',s=>{ const on=!!s.val(); if(_syncOn===on) return; const antes=_syncOn; _syncOn=on;
+        if(on){ if(antes===false) setConn('online','Nube conectada'); pendFlush(); }
+        else if(antes!==null){ setConn('local','Sin internet · guardando en este equipo'); } });
       fbCfg.on('value', snap=>{ const v=snap.val(); if(v){ CFG=sinViejos({...CFG,...v}); _cfgSynced=true; SERV_OVERRIDES=CFG.servClientes||null;
         // la nube todavía no tiene el catálogo de motivos (cuentas ya sembradas antes de este cambio): lo sube ahora
         if(!v.motivos || !v.motivos.length){ CFG.motivos=MOTIVOS_DEFAULT.map(m=>({...m})); persistCfg(); }
