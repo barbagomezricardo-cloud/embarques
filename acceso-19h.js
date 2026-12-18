@@ -34,6 +34,7 @@
   var ROLES_CM = { master: 'Master', su: 'Super-usuario (jefatura)', usuario: 'Usuario · solo consulta' };
   var ROLES_INV = { master: 'Master', jefe: 'Jefe de inventarios', compras: 'Compras', almacenista: 'Almacenista', produccion: 'Producción' };
   var ROLES_RH = { master: 'Master', rh: 'Recursos Humanos', director: 'Dirección', jefe: 'Jefe de área' };
+  var ROLES_EHS = { master: 'Master', su: 'Super-usuario (jefatura EHS: verifica y cierra)', usuario: 'Usuario (inspecciona, reporta y atiende sus acciones)' };
 
   var S = { app: null, auth: null, db: null, listo: null, perfil: null, uid: null, vig: null, tok: '', tokT: 0, ac: null };
   var _ses = {}; _ses.p = new Promise(function (r) { _ses.r = r; });
@@ -106,10 +107,11 @@
     if (app === 'basc') return !!ROLES_CB[p.cb];
     if (app === 'cli') return !!ROLES_CLI[p.cli];
     if (app === 'cm') return !!ROLES_CM[p.cm];
+    if (app === 'ehs') return !!ROLES_EHS[p.ehs];
     return false;   // 'panel' (Panel de Licencia) y cualquier otro: solo master
   }
 
-  function tieneAcceso(p) { return !!p && (p.master === true || p.carg === true || !!(p.prog || p.ventas || p.maestra || p.vend || p.cb || p.cli || p.cm || p.inv || p.rh)); }
+  function tieneAcceso(p) { return !!p && (p.master === true || p.carg === true || !!(p.prog || p.ventas || p.maestra || p.vend || p.cb || p.cli || p.cm || p.inv || p.rh || p.ehs)); }
   /* Solo los cargadores (carg:true) y el master inician y registran cargas; los demás, solo consulta */
   function puedeCargar(p) { return !!p && p.activo === true && (p.master === true || p.carg === true); }
 
@@ -123,7 +125,7 @@
   }
 
   // misma regla que el Panel (nipDe): quien también usa Inventarios o RH tiene contraseña, no NIP
-  function esNip(p) { return !!p && !p.master && !p.prog && !p.ventas && !p.maestra && !p.cli && !p.cm && !p.inv && !p.rh; }   // cb/carg/vend: NIP   // cargadores y vendedores: NIP de 6 números
+  function esNip(p) { return !!p && !p.master && !p.prog && !p.ventas && !p.maestra && !p.cli && !p.cm && !p.inv && !p.rh && !p.ehs; }   // cb/carg/vend: NIP   // cargadores y vendedores: NIP de 6 números
   function cargarPerfil(uid) { return leer('acceso/usuarios/' + uid).then(function (p) { S.perfil = p; S.uid = uid; return p; }); }
 
   function msgError(e) {
@@ -361,7 +363,8 @@
     { k: 'cli', t: '🤝 Clientes · panel del personal', roles: ROLES_CLI, nota: 'Vendedor: además necesita su clave en «App del vendedor». La app que usan tus clientes se activa aparte, desde ese mismo panel.' },
     { k: 'cm', t: '🧭 Centro de Mando', roles: ROLES_CM },
     { k: 'inv', t: '🏭 Inventarios', roles: ROLES_INV },
-    { k: 'rh', t: '👥 Recursos Humanos', roles: ROLES_RH }
+    { k: 'rh', t: '👥 Recursos Humanos', roles: ROLES_RH },
+    { k: 'ehs', t: '🦺 Centro de Mando EHS', roles: ROLES_EHS }
   ];
 
   function panel(cont) {
@@ -476,7 +479,7 @@
     iniciar: iniciar, app: function () { return S.app; }, db: function () { return S.db; },
     directorio: directorio, entrar: entrar, sesionActual: sesionActual, salir: salir, vigilar: vigilar,
     cambiar: cambiar, pedirCambio: pedirCambio, admin: admin, token: token, panel: panel,
-    puerta: puerta, esperarSesion: esperarSesion, ROLES_INV: ROLES_INV, ROLES_RH: ROLES_RH, ROLES_CB: ROLES_CB, permitido: permitido, puedeCargar: puedeCargar, diagnostico: diagnostico, tokenGuardado: tokenGuardado, appCheckToken: appCheckToken, ROLES_GER: ROLES_GER,
+    puerta: puerta, esperarSesion: esperarSesion, ROLES_INV: ROLES_INV, ROLES_RH: ROLES_RH, ROLES_EHS: ROLES_EHS, ROLES_CB: ROLES_CB, permitido: permitido, puedeCargar: puedeCargar, diagnostico: diagnostico, tokenGuardado: tokenGuardado, appCheckToken: appCheckToken, ROLES_GER: ROLES_GER,
     perfil: function () { return S.perfil; }, clave: clave, ROLES_PROG: ROLES_PROG
   };
 })(window);

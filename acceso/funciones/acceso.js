@@ -25,14 +25,15 @@ const ROLES_GER = ['master', 'su', 'visor'];          // Ventas y Maestra
 const ROLES_CB = ['master', 'bascula', 'compras', 'inventarios'];
 const ROLES_CLI = ['master', 'su', 'admin', 'vendedor'];
 const ROLES_CM = ['master', 'su', 'usuario'];
+const ROLES_EHS = ['master', 'su', 'usuario'];   // 🦺 Centro de Mando EHS
 /* Campos de acceso por programa y su lista de roles (null = sí/no) */
-const CAMPOS = {prog: ROLES, ventas: ROLES_GER, maestra: ROLES_GER, cb: ROLES_CB, cli: ROLES_CLI, cm: ROLES_CM};
+const CAMPOS = {prog: ROLES, ventas: ROLES_GER, maestra: ROLES_GER, cb: ROLES_CB, cli: ROLES_CLI, cm: ROLES_CM, ehs: ROLES_EHS};
 function limpiaCampo(k, v) {
   if (k === 'carg') return v === true ? true : null;
   if (k === 'vend') return limpiaVend(v);
   return CAMPOS[k] && CAMPOS[k].includes(v) ? v : null;
 }
-const TODOS = ['prog', 'carg', 'cb', 'ventas', 'maestra', 'vend', 'cli', 'cm'];
+const TODOS = ['prog', 'carg', 'cb', 'ventas', 'maestra', 'vend', 'cli', 'cm', 'ehs'];
 function tieneAlgo(p) { return p.master === true || TODOS.some((k) => !!p[k]); }
 const ROLES_INV = ['master', 'jefe', 'compras', 'almacenista', 'produccion'];
 const ROLES_RH = ['master', 'rh', 'director', 'jefe'];
@@ -78,7 +79,7 @@ async function publicarDirectorio(uid, p) {
   const M = p.master === true, a = {};
   if (M || p.prog) a.prog = true; if (M || p.carg) a.carg = true; if (M || p.cb) a.basc = true;
   if (M || p.ventas) a.ventas = true; if (M || p.maestra) a.maestra = true; if (M || p.vend) a.vend = true;
-  if (M || p.cli) a.cli = true; if (M || p.cm) a.cm = true; if (M) a.panel = true;
+  if (M || p.cli) a.cli = true; if (M || p.cm) a.cm = true; if (M || p.ehs) a.ehs = true; if (M) a.panel = true;
   await db.ref('acceso/directorio/' + p.key).set({n: p.nombre, a});
 }
 
@@ -225,7 +226,7 @@ async function accionMaster(yo, accion, d) {
   if (accion === 'roles') return rolesSistemas();
   if (accion === 'crear') {
     const otros = ROLES_INV.includes(d.inv) || ROLES_RH.includes(d.rh);
-    const nip = !['prog', 'ventas', 'maestra', 'cli', 'cm'].some((k) => limpiaCampo(k, d[k])) && !otros;   // cargadores, vendedores y cuadre: NIP
+    const nip = !['prog', 'ventas', 'maestra', 'cli', 'cm', 'ehs'].some((k) => limpiaCampo(k, d[k])) && !otros;   // cargadores, vendedores y cuadre: NIP
     const acc = {}; TODOS.forEach((k) => { if (k in d) acc[k] = d[k]; });
     const r = await crearCuenta(Object.assign({nombre: d.nombre, otros, pass: validarTemporal(d.temporal, nip), debeCambiar: true, por: yo.nombre}, acc));
     const pc = {key: r.key, nombre: d.nombre};
