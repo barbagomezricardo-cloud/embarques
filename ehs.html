@@ -1325,6 +1325,13 @@ function saveEmp(){const e=D.em;if(!e.nombre)return toast('Nombre',1);delete e._
 function importEmp(){D.imp='';modal('⬆ Importar personal',()=>`<div class="nota">Pega desde Excel o CSV: <b>No. empleado, Nombre, Puesto, Área</b> (una persona por renglón). Si el nombre ya existe, se actualiza.</div><textarea class="inp" rows="12" style="width:100%;margin-top:10px" oninput="D.imp=this.value" placeholder="1045	Juan Pérez	Auxiliar de Empaque	Producción"></textarea><div class="mfoot"><button class="b" onclick="doImport()">Importar</button></div>`)}
 function doImport(){let n=0;D.imp.split('\n').map(l=>l.split(/\t|,|;/).map(x=>x.trim())).filter(r=>r[1]).forEach(r=>{let e=S.emp.find(x=>x.nombre.toLowerCase()===r[1].toLowerCase());if(!e){e={id:uid('E'),activo:true};S.emp.push(e)}Object.assign(e,{num:r[0]||e.num||'',nombre:r[1],puesto:r[2]||e.puesto||'',area:r[3]||e.area||''});n++});log('Personal importado',n+' personas');save();toast(n+' persona(s) importada(s)');closeModal()}
 
+
+/* resumen para el Centro de Mando gerencial (lo lee sin abrir la app) */
+function resumenEHS(){const K=kpis(),st=K.st;const venc=K.venc.slice().sort((a,b)=>a.fecha<b.fecha?-1:1);
+ return{t:Date.now(),por:U?U.name:'',indice:Math.round(K.indice),comp:Math.round(K.comp),nAp:K.nAp,full:K.full,open:K.open.length,venc:K.venc.length,
+  ds:K.ds.d,rec:K.ds.rec,last:K.ds.last||'',y:TODAY.slice(0,4),lti:st.lti,dias:st.dias,IF:+st.IF.toFixed(2),IG:+st.IG.toFixed(3),ca:st.ca,aci:st.aci,
+  capCov:Math.round(K.capCov),obVenc:K.ob.filter(x=>x[0]==='Vencida').length,obPor:K.ob.filter(x=>x[0]==='Por vencer').length,
+  st7:S.inc.filter(i=>isLTI(i)&&!i.st7).length,acc:venc.slice(0,6).map(a=>({f:a.folio,t:String(a.t).slice(0,90),r:a.resp||'',d:a.fecha}))}}
 /* ---------- presentaciones ---------- */
 function chunk(a,n){const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
 function deckSlides(n){const C=CAP[n.k],cg=CATG[n.cat],sl=[],p=nProg(n),rq=n.reqs.filter(r=>r.st!=='na'),ok=rq.filter(r=>r.st==='cumple').length,ac=S.acc.filter(a=>a.origen&&a.origen.ref===n.k&&a.estado!=='Cerrada').length;
@@ -1503,6 +1510,7 @@ async function flush(){SAVET=null;if(SAVING){SAVET=setTimeout(flush,300);return}
   const metaS=JSON.stringify(metaOf());if(metaS!==SNAP.__meta&&canEdit())ups['ehs/d/meta']=metaS;
   const lg=PEND_LOG.splice(0);for(const e of lg)ups['ehs/log/'+DBF.ref('ehs/log').push().key]=JSON.stringify(e);
   if(!Object.keys(ups).length){SAVING=false;return}
+  try{ups['ehs/d/kpi/r']=JSON.stringify(resumenEHS())}catch(e){}
   ups['ehs/d/ver']=INC();
   await DBF.ref().update(ups);
   for(const[k,j]of sent){if(j===undefined)delete SNAP[k];else SNAP[k]=j}if(ups['ehs/d/meta'])SNAP.__meta=metaS;
@@ -1551,6 +1559,7 @@ addEventListener('beforeunload',e=>{if(SAVET||SAVING){flush();e.preventDefault()
  LIC=await checkLicense();if(!LIC.ok){gate(`<p style="margin-top:16px">🔐 ${esc(LIC.msg)}</p><button class="b sec" onclick="logout()">Salir</button>`);return}
  try{await cargar()}catch(e){gate(`<p style="margin-top:16px">No se pudieron leer los datos: ${esc(/permission/i.test(e.message)?'tu usuario no tiene acceso al Centro de Mando EHS (pídeselo al master)':e.message)}</p><button class="b sec" onclick="logout()">Salir</button>`);return}
  VIEW=(location.hash.slice(1)||'inicio');if(!MODS[VIEW])VIEW='inicio';render();
+ setTimeout(async()=>{try{const r=jp((await DBF.ref('ehs/d/kpi/r').once('value')).val());if(!r||Date.now()-r.t>10*60e3||JSON.stringify(Object.assign({},resumenEHS(),{t:0,por:''}))!==JSON.stringify(Object.assign({},r,{t:0,por:''})))await DBF.ref('ehs/d/kpi/r').set(JSON.stringify(resumenEHS()))}catch(e){}},2500);
  DBF.ref('ehs/d/ver').on('value',s=>{const v=s.val()||0;if(v===VERS)return;if(SAVING||SAVET||MODAL||RUN){STALE=true;return}cargar().then(render).catch(()=>{})});
  try{Acceso19H.vigilar(pp=>{if(!pp||pp.activo===false)location.reload()})}catch(e){}
  try{if(!localStorage.getItem('ehs19h_tour'))setTimeout(()=>{tour();localStorage.setItem('ehs19h_tour','1')},900)}catch(e){}})();

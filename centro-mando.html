@@ -248,6 +248,7 @@ function arrancar() {
       <div class="card" id="c-inv"></div>
       <div class="card wide" id="c-empaque"></div>
       <div class="card" id="c-rh"></div>
+      <div class="card" id="c-ehs"></div>
       <div class="card wide" id="c-apps"></div>
     </div></main>
     <footer>Solo lectura: esta pantalla consulta lo que publican tus apps y no modifica ningún dato. Se actualiza sola cada 2 minutos.</footer>`;
@@ -264,6 +265,7 @@ async function cargar() {
     ventas: cargarVentas, emb: () => Promise.all([leer('embarques'), leer('skan/_cuadre/bascula')]).then(a => ({ emb: a[0] || {}, pes: a[1] || {} })),
     bas: () => leer('cuadreBascula/entradas'), pt: () => Promise.all([leer('skan/_proyeccion'), leer('skan/_proyedit')]).then(a => ({ p: a[0], e: a[1] || {} })),
     inv: cargarInv, rh: cargarRh, cli: cargarCli,
+    ehs: () => leer('ehs/d/kpi/r').then(v => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }),
     emp: () => Promise.all([leer('skan/_empaque'), leer('skan/_empaqueCfg').catch(() => null)]).then(a => ({ E: a[0], cfg: a[1] || {} }))
   };
   await Promise.all(Object.entries(tareas).map(([k, f]) => Promise.resolve().then(f).then(v => { S.d[k] = v; delete S.err[k]; }).catch(e => { S.err[k] = (e && e.message) || 'Error'; })));
@@ -405,7 +407,7 @@ const lnk = (href, t) => `<a class="btn sm" href="${href}" target="_blank" rel="
 
 function pintarTodo() {
   const V = calcVentas(S.d.ventas), E = calcEmb(S.d.emb), B = calcBas(S.d.bas), P = calcPT(S.d.pt), I = calcInv(S.d.inv), H = calcRh(S.d.rh), C = S.d.cli;
-  pintarVentas(V); pintarCli(C); pintarEmb(E); pintarBas(B); pintarPT(P); pintarInv(I); pintarRh(H); pintarAlertas(V, E, B, P, I, H, C);
+  pintarVentas(V); pintarCli(C); pintarEmb(E); pintarBas(B); pintarPT(P); pintarInv(I); pintarRh(H); try { pintarEhs(S.d.ehs); } catch (e) { $('#c-ehs').innerHTML = '<h2>🦺 Seguridad EHS</h2><div class="empty">⚠️ ' + esc(e.message) + '</div>'; } pintarAlertas(V, E, B, P, I, H, C);
   try { pintarEmpaque(); } catch (e) { $('#c-empaque').innerHTML = '<h2>📦 Empaque</h2><div class="empty">⚠️ ' + esc(e.message) + '</div>'; }
 }
 function pintarVentas(V) {
@@ -695,6 +697,19 @@ function pintarRh(H) {
   h += `<div style="margin-top:10px">${lnk('rh/index.html', '👥 Abrir RH')}</div>`;
   el.innerHTML = h; bindConectar('rh');
 }
+function pintarEhs(X) {
+  const el = $('#c-ehs'); let h = '<h2>🦺 Seguridad EHS</h2>';
+  if (S.err.ehs) h += /permission/i.test(S.err.ehs) ? '<div class="empty">Tu usuario no tiene el permiso «Centro de Mando EHS».</div>' : errBox('ehs');
+  else if (!X) h += '<div class="empty">Aún no hay indicadores. Se publican solos al entrar al Centro de Mando EHS.</div>';
+  else {
+    const c = v => v >= 85 ? 'ok' : v >= 60 ? 'warn' : 'bad';
+    h += `<div class="kpis">${kpi('Índice EHS', X.indice + '%', 'normas, obligaciones, acciones e inspecciones', c(X.indice))}${kpi('Cumplimiento normativo', X.comp + '%', X.full + ' de ' + X.nAp + ' normas al 100%', c(X.comp))}${kpi('Días sin accidente incapacitante', fmt(X.ds), 'récord ' + fmt(X.rec) + ' días', X.lti ? 'warn' : 'ok')}${kpi('Acciones vencidas', fmt(X.venc), fmt(X.open) + ' abiertas', X.venc ? 'bad' : 'ok')}${kpi('Índice de frecuencia ' + X.y, String(X.IF), X.lti + ' incapacitantes · ' + X.dias + ' días perdidos', X.lti ? 'bad' : 'ok')}${kpi('Capacitación vigente', X.capCov + '%', 'del personal activo', c(X.capCov))}</div>`;
+    if (X.acc && X.acc.length) h += `<ul class="list">${X.acc.map(a => `<li><span>${esc(a.f)} · ${esc(a.t)}</span><span>${esc(a.r)} · ${esc(a.d)}</span></li>`).join('')}</ul>`;
+    h += `<div class="small mut" style="margin-top:6px">Corte ${new Date(X.t).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${X.por ? ' · ' + esc(X.por) : ''}. ${fmt(X.ca)} casi accidentes y ${fmt(X.aci)} actos o condiciones inseguras reportados en el año.</div>`;
+  }
+  h += `<div style="margin-top:10px">${lnk('ehs.html', '🦺 Abrir Centro de Mando EHS')}</div>`;
+  el.innerHTML = h;
+}
 function conectarHtml(sis, nom, txt) {
   return `<div class="empty">${txt}</div><div class="mini"><input id="${sis}-u" placeholder="Usuario de ${nom}" autocapitalize="none"><input id="${sis}-p" type="password" placeholder="Contraseña"><div class="err" id="${sis}-e"></div><button class="btn" id="${sis}-b">Conectar ${nom}</button></div>`;
 }
@@ -728,6 +743,7 @@ function pintarAlertas(V, E, B, P, I, H, C) {
   if (P && P.minD) { const b = P.fam.filter(f => f.dias != null && f.dias < P.minD); if (b.length) add(b.some(f => f.dias < P.minD * .6) ? 'bad' : 'warn', `Producto terminado bajo el mínimo de ${P.minD} días: ${b.slice(0, 3).map(f => esc(f.n) + ' (' + fmt(f.dias) + ' d)').join(', ')}${b.length > 3 ? '…' : ''}.`, 'programador.html'); }
   if (I && I.crit.length) add('bad', `${I.crit.length} material(es) en nivel crítico de compra: ${I.crit.slice(0, 3).map(a => esc(a.it.nombre)).join(', ')}${I.crit.length > 3 ? '…' : ''}.`, 'inventarios/inventarios/index.html');
   if (H && H.pend.length) add('warn', `${H.pend.length} solicitud(es) de RH esperan autorización.`, 'rh/index.html');
+  const X = S.d.ehs; if (X) { if (X.st7) add('bad', `${X.st7} accidente(s) incapacitante(s) sin aviso ST-7 (plazo de 72 h).`, 'ehs.html#accid'); if (X.venc) add('bad', `${X.venc} acción(es) de seguridad vencida(s).`, 'ehs.html#acc'); if (X.obVenc) add('warn', `${X.obVenc} obligación(es) legal(es) EHS vencida(s): estudios, simulacros o reportes.`, 'ehs.html#cal'); }
   const ord = { bad: 0, warn: 1, ok: 2 }; A.sort((a, b) => ord[a.lvl] - ord[b.lvl]);
   $('#c-alertas .alerts').innerHTML = A.length ? A.map(a => `<div class="alert ${a.lvl}"><span>${a.t}</span>${a.href ? `<a href="${a.href}" target="_blank" rel="noopener">Ir ↗</a>` : ''}</div>`).join('') : '<div class="alert ok">✅ Sin pendientes críticos en este momento.</div>';
 }
@@ -737,6 +753,8 @@ function pintarApps() {
     g('Comercial', [['ventas.html', '📊', 'Ventas', 'Carga de Odoo y publicación'], ['maestra.html', '👔', 'Gerencia', 'Vista de todos los vendedores'], ['clientes/personal.html', '🧑‍💼', 'Clientes · personal', 'Prepedidos, registros y mensajes'], ['clientes/', '📱', 'App de clientes', 'Lo que ve el cliente']]) +
     g('Logística', [['programador.html', '🗓️', 'Programador', 'Embarques, fletes y proyección'], ['index.html', '📦', 'Cargadores', 'Carga en andén y liberación'], ['https://barbagomezricardo-cloud.github.io/cuadre-bascula/Cuadre_Bascula_licenciado.html', '⚖️', 'Báscula', 'Entradas de materia prima'], ['https://barbagomezricardo-cloud.github.io/calculadora-matrices/', '🧮', 'Calculadora', 'Matrices']]) +
     g('Planta', [['inventarios/inventarios/index.html', '📋', 'Inventarios', 'Programa principal'], ['inventarios/inventarios/almacen.html', '🏷️', 'Almacén', 'Tablet del almacenista'], ['inventarios/inventarios/produccion.html', '🏭', 'Producción', 'Solicitudes de insumos']]) +
+    g('Seguridad', [['ehs.html', '🦺', 'Centro de Mando EHS', 'Normas, inspecciones, acciones y accidentabilidad']]) +
+    g('Eventos', [['rifa/admin.html', '🎁', 'Rifa posada · admin', 'Boletos y sorteo'], ['rifa/pantalla.html', '📺', 'Rifa · pantalla', 'Para proyectar el sorteo']]) +
     g('Personal', [['rh/index.html', '👥', 'Recursos Humanos', 'Plantilla, incidencias y tiempo extra'], ['rh/checador.html', '⏱️', 'Checador', 'Kiosco de asistencia'], ['rh/empleado.html', '🙋', 'Portal del empleado', 'Vacaciones y permisos']]) +
     '</div><div class="small mut" style="margin-top:8px">Las apps de cada vendedor no se listan aquí a propósito: abrir su link en este equipo lo dejaría registrado como su dispositivo.</div>';
 }
