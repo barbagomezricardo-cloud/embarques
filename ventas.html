@@ -567,7 +567,12 @@ const CLI_ALIAS = {"JOSE ALFREDO VELAZQUEZ GONZALEZ":"ALFREDO VELAZQUEZ GONZALEZ
 const VEND_COLORS = {"ARMANDO":"#C8102E","CITLALI":"#1D7A45","ADMINISTRACION":"#5A4E42","VICTOR":"#2563EB","VARIOS":"#1A7A3F","JOSE":"#6B3FA0","DAGOVIET":"#6B3FA0","VICTOR MANUEL":"#1F4E8C","JOSE MANUEL AVILA":"#8A5000"};
 const MES_NOM = {1:"Ene",2:"Feb",3:"Mar",4:"Abr",5:"May",6:"Jun",7:"Jul",8:"Ago",9:"Sep",10:"Oct",11:"Nov",12:"Dic"};
 // Niveles según tu Apps Script
-const TIER_ORDER = ["DIAMANTE_PLUS","DIAMANTE","PLATINO","ORO","PLATA","BRONCE","COBRE","INICIAL"];
+// Orden de TODOS los niveles que ha tenido el programa. TIER_ORDER se arma solo con los que existen
+// en la configuración vigente (Escalera 2027 = 5 niveles; el respaldo 2026 = 8), así la pantalla de
+// niveles no vuelve a crear niveles que ya no existen.
+const TIER_ORDER_ALL = ["DIAMANTE_PLUS","DIAMANTE","PLATINO","ORO","PLATA","BRONCE","COBRE","INICIAL"];
+const TIER_ORDER = TIER_ORDER_ALL.slice();
+function _syncTierOrder(cfg){ if(!cfg||typeof cfg!=='object')return; const v=TIER_ORDER_ALL.filter(t=>cfg[t]||t==='INICIAL'); if(v.join()===TIER_ORDER.join())return; TIER_ORDER.length=0; v.forEach(t=>TIER_ORDER.push(t)); }
 const TIER_ICONS = {"DIAMANTE":"💎","PLATINO":"🥇","ORO":"🏅","PLATA":"🥈","BRONCE":"🥉"};
 const TIER_KEY   = {"DIAMANTE":"DIAMANTE","PLATINO":"PLATINO","ORO":"ORO","PLATA":"PLATA","BRONCE":"BRONCE"};
 const PREMIUM_RE = /PREMIUM/i;
@@ -686,14 +691,13 @@ const TODAY=new Date();
 
 // ── TIERS (según tu Apps Script) ─────────────────────────────────────────────
 const DEFAULT_TIER_CFG = {
-  "DIAMANTE_PLUS":{min:15000, fijo:2.0, kc:0.75, kp:0.75, uc:2, promo:"Élite 15,000+: 2% asegurado, hasta 3.5% con crecimiento ≥2% y premium ≥3%. Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 4.5%"},
-  "DIAMANTE":{min:9000, fijo:2.0,  kc:0.25, kp:0.25, uc:2,  promo:"2% fijo + 0.25% crece ≥2% + 0.25% premium ≥3% (tope 2.5%). Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 3.5%"},
-  "PLATINO": {min:5000, fijo:1.75, kc:0.5,  kp:0.25, uc:3,  promo:"1.75% fijo + 0.5% crece ≥3% + 0.25% premium ≥3% (tope 2.5%). Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 3.5%"},
-  "ORO":     {min:3000, fijo:1.5,  kc:0.5,  kp:0.5,  uc:6,  promo:"1.5% fijo + 0.5% crece ≥6% + 0.5% premium ≥3% (tope 2.5%). Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 3.5%"},
-  "PLATA":   {min:1000, fijo:1.25, kc:0.75, kp:0.5,  uc:10, promo:"1.25% fijo + 0.75% crece ≥10% + 0.5% premium ≥3% (tope 2.5%). Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 3.5%"},
-  "BRONCE":  {min:600,  fijo:1.0,  kc:0.75, kp:0.75, uc:20, promo:"1% fijo + 0.75% crece ≥20% + 0.75% premium ≥3% (tope 2.5%). Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 3.5%"},
-  "COBRE":   {min:200,  fijo:0.75, kc:0.75, kp:1.0,  uc:30, promo:"200–599: 0.75% fijo + 0.75% si crece ≥30% + 1% premium ≥3% (tope 2.5%). Bono Premium+: mix ≥5% +0.5%, ≥7.5% +1% → hasta 3.5%. PetFood incluido."},
-  "INICIAL": {min:0,    fijo:0,    kc:0,    kp:0,    uc:999, noDisc:true, promo:"Menos de 200 sacos/mes: sin descuento todavía. Al llegar a 200 sacos/mes entra a Cobre."}
+  // ESCALERA 2027 (5 niveles). Ya no hay descuento fijo en factura: el bono (hasta 1.5%) se paga
+  // como nota de crédito al cierre: 0.5% por crecimiento + hasta 1.0% por Mix Premium+ (4 escalones).
+  "DIAMANTE":{min:9000, fijo:0, kc:0.5, kp:0.25, uc:2,  promo:"9,000+ sacos/mes: lista Diamante. Bono: 0.5% si crece ≥2% + Mix Premium+ hasta 1% (3% → 0.25, 5% → 0.5, 7.5% → 0.75, 10% → 1%). Tope 1.5%."},
+  "PLATINO": {min:5000, fijo:0, kc:0.5, kp:0.25, uc:3,  promo:"5,000+ sacos/mes: lista Platino. Bono: 0.5% si crece ≥3% + Mix Premium+ hasta 1%. Tope 1.5%."},
+  "ORO":     {min:2500, fijo:0, kc:0.5, kp:0.25, uc:6,  promo:"2,500+ sacos/mes: lista Oro. Bono: 0.5% si crece ≥6% + Mix Premium+ hasta 1%. Tope 1.5%."},
+  "PLATA":   {min:700,  fijo:0, kc:0.5, kp:0.25, uc:10, promo:"700+ sacos/mes: lista Plata. Bono: 0.5% si crece ≥10% + Mix Premium+ hasta 1%. Tope 1.5%."},
+  "INICIAL": {min:0,    fijo:0, kc:0,   kp:0,    uc:999, noDisc:true, promo:"Menos de 700 sacos/mes y clientes nuevos: lista Inicial, sin bono. Al llegar a 700 sacos/mes entra a Plata."}
 };
 const UMBRAL_CREC = 20;
 const UMBRAL_PREM = 3;
@@ -701,16 +705,18 @@ const UMBRAL_PREM = 3;
 // Mezcla Silver Kan Premium 25/20 + Silver Cat 15. Descuento EXTRA sobre el tope base,
 // que se gana subiendo el % de compra de esos productos (no depende de volumen ni crecimiento).
 // umbralBase: mix mínimo para el bono premium base (kp). u1/e1: primer escalón. u2/e2: segundo (extra máximo).
-const DEFAULT_PREM_CFG = {umbralBase:3, u1:5, e1:0.5, u2:7.5, e2:1.0};
+const DEFAULT_PREM_CFG = {umbralBase:3, u1:5, e1:0.25, u2:7.5, e2:0.5, u3:10, e3:0.75};
 function getPremCfg(){try{const r=localStorage.getItem('premCfg04mas');if(r)return Object.assign({},DEFAULT_PREM_CFG,JSON.parse(r));}catch(e){}return Object.assign({},DEFAULT_PREM_CFG);}
-function premBoost(mixPrem,pc){pc=pc||getPremCfg();return mixPrem>=pc.u2?pc.e2:(mixPrem>=pc.u1?pc.e1:0);}
+function premBoost(mixPrem,pc){pc=pc||getPremCfg();return (pc.u3>0&&mixPrem>=pc.u3)?pc.e3:(mixPrem>=pc.u2?pc.e2:(mixPrem>=pc.u1?pc.e1:0));}
+// Tope del bono Premium+: el del último escalón configurado (escalón 3 si existe).
+function premTope(pc){pc=pc||getPremCfg();return Math.max(+pc.e2||0,(pc.u3>0?(+pc.e3||0):0));}
 // Metas premium en SACOS CERRADOS: la meta es el % × promedio redondeado HACIA ABAJO (nunca menos de 1 saco),
 // y el bono se desbloquea cuando los sacos comprados llegan a esa meta. Antes la app mostraba la meta redondeada
 // (7.5% de 1,775 = 133.125 → "133") pero el bono se evaluaba con el % exacto (133/1,775 = 7.49% < 7.5%): el cliente
 // compraba lo que se le pidió y no se le desbloqueaba (caso Moisés López). Ahora lo que se pide es lo que se exige.
 function metaSac(pct,ref){ ref=Math.round(ref||0); if(!(ref>0)) return Infinity; return Math.max(1,Math.floor((pct||0)*ref/100+1e-9)); }
 function alcanza(sacos,pct,ref){ return Math.round(sacos||0)>=metaSac(pct,ref); }
-function premBoostSac(sacos,ref,pc){pc=pc||getPremCfg();return alcanza(sacos,pc.u2,ref)?pc.e2:(alcanza(sacos,pc.u1,ref)?pc.e1:0);}
+function premBoostSac(sacos,ref,pc){pc=pc||getPremCfg();return (pc.u3>0&&alcanza(sacos,pc.u3,ref))?pc.e3:(alcanza(sacos,pc.u2,ref)?pc.e2:(alcanza(sacos,pc.u1,ref)?pc.e1:0));}
 // Cualquier % de mix premium que se muestre junto a un ✓/✗ (o que vaya a una app/credencial donde
 // el cliente lo lea como "ya llegué") tiene que mostrar SIEMPRE la misma cifra que decide ese
 // ✓/✗ — nunca una más generosa. .toFixed()/Math.round() normal REDONDEA HACIA ARRIBA (4.96% se ve
@@ -824,7 +830,7 @@ function evalWindows(lastM,evalP){
   return{cur:qc.months,prev:qp.months};
 }
 
-function getTierCfg(){const raw=localStorage.getItem('tierCfg04mas_v6');if(!raw)return JSON.parse(JSON.stringify(DEFAULT_TIER_CFG));return JSON.parse(raw);}
+function getTierCfg(){const raw=localStorage.getItem('tierCfg04mas_v6');const cfg=raw?JSON.parse(raw):JSON.parse(JSON.stringify(DEFAULT_TIER_CFG));_syncTierOrder(cfg);return cfg;}
 function getVendCfg(){return JSON.parse(localStorage.getItem('vendCfg04mas')||'{}');}
 function getDirCfg(){return JSON.parse(localStorage.getItem('dirCfg04mas')||'{}');}
 function getMapping(){const s=JSON.parse(localStorage.getItem('mapping04mas')||'{}');const m=Object.assign({},MAPPING_BASE,s);for(const k in m){if(m[k]&&m[k]._del)delete m[k];}return m;}
@@ -890,7 +896,7 @@ function calcDesc(nivel,mesData,prodMes,completos,refMonthly){
   const umbralC=(cfg.uc!=null?cfg.uc:UMBRAL_CREC);const crecio=(vP>0&&vU>0)?((vU-vP)/vP*100>=umbralC):false;
   const boost=premBoostSac(premMixU,_denP,pc);                      // +e1 o +e2 por subir el mix (incluye Silver Cat), en sacos cerrados
   const desc=(cfg.fijo||0)+(crecio?(cfg.kc||0):0)+(premOk?(cfg.kp||0):0)+boost;
-  const descMax=(cfg.fijo||0)+(cfg.kc||0)+(cfg.kp||0)+(pc.e2||0);
+  const descMax=(cfg.fijo||0)+(cfg.kc||0)+(cfg.kp||0)+premTope(pc);
   return{desc,descMax,crecio,premOk,mixPrem,mixPlus,boost};
 }
 
@@ -2192,9 +2198,13 @@ function renderConfig(){
   const dc=getDirCfg();
   const dn=document.getElementById('dir-nombre'),dp=document.getElementById('dir-phone'),de=document.getElementById('dir-email');
   if(dn){dn.value=dc.nombre||'';dp.value=dc.phone||'';de.value=dc.email||'';}
-  const TIER_LABELS={"DIAMANTE_PLUS":"👑 DIAMANTE PLUS (≥15,000)","DIAMANTE":"💎 DIAMANTE (9,000–14,999)","PLATINO":"🥇 PLATINO (5,000–8,999)","ORO":"🏅 ORO (3,000–4,999)","PLATA":"🥈 PLATA (1,000–2,999)","BRONCE":"🥉 BRONCE (600–999)","COBRE":"🟫 COBRE (200–599)","INICIAL":"⚪ INICIAL (menos de 200 — sin descuento)"};
+  // Etiquetas con el rango real de la configuración vigente (sirve para la Escalera 2027 y para el respaldo 2026)
+  const _TICO={"DIAMANTE_PLUS":"👑","DIAMANTE":"💎","PLATINO":"🥇","ORO":"🏅","PLATA":"🥈","BRONCE":"🥉","COBRE":"🟫","INICIAL":"⚪"};
+  const _tcfgL=getTierCfg(); const TIER_LABELS={};
+  TIER_ORDER.forEach(function(t,i){ var mn=(_tcfgL[t]&&_tcfgL[t].min)||0, sup=i>0?TIER_ORDER[i-1]:null, mx=sup&&_tcfgL[sup]?(_tcfgL[sup].min-1):null;
+    TIER_LABELS[t]=(_TICO[t]||'')+' '+t.replace('_',' ')+(t==='INICIAL'?(' (menos de '+fmt(mx!=null?mx+1:0)+' — sin '+(esquemaVigente()==='2027'?'bono':'descuento')+')'):(mx!=null?' ('+fmt(mn)+'–'+fmt(mx)+')':' (≥'+fmt(mn)+')')); });
   const evalP=getEvalPeriod();
-  let thtml='<div style="margin:8px 0 12px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:8px;padding:12px">'
+  let thtml=esquemaPanelHtml()+'<div style="margin:8px 0 12px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-radius:8px;padding:12px">'
     +'<div style="font-size:.82rem;font-weight:800;color:var(--kt8A5000);margin-bottom:4px">📅 Periodo de evaluación</div>'
     +'<div style="font-size:.72rem;color:var(--kt5A4E42);margin-bottom:8px">Define cada cuánto se evalúa al cliente para asignar nivel, crecimiento y bonos. Al cambiarlo y guardar, <b>se reasignan los valores (sacos) que el cliente necesita</b> para alcanzar las promociones, y se recalcula todo.</div>'
     +'<select id="eval-period" class="cfg-inp" style="max-width:260px">'
@@ -2212,8 +2222,10 @@ function renderConfig(){
       <div class="cfg-row"><label class="cfg-lbl">…da extra %</label><input class="cfg-inp" id="pm-e1" type="number" step="0.25" value="${pc.e1}"></div>
       <div class="cfg-row"><label class="cfg-lbl">Escalón 2: mix ≥ %</label><input class="cfg-inp" id="pm-u2" type="number" step="0.5" value="${pc.u2}"></div>
       <div class="cfg-row"><label class="cfg-lbl">…da extra %</label><input class="cfg-inp" id="pm-e2" type="number" step="0.25" value="${pc.e2}"></div>
+      <div class="cfg-row"><label class="cfg-lbl">Escalón 3: mix ≥ % (0 = sin escalón 3)</label><input class="cfg-inp" id="pm-u3" type="number" step="0.5" value="${pc.u3||0}"></div>
+      <div class="cfg-row"><label class="cfg-lbl">…da extra %</label><input class="cfg-inp" id="pm-e3" type="number" step="0.25" value="${pc.e3||0}"></div>
     </div>
-    <div style="font-size:.68rem;color:var(--kt6F6357);margin-top:6px">El "extra %" del escalón 2 es el tope máximo del bono (define hasta cuánto sube el descuento del nivel).</div>
+    <div style="font-size:.68rem;color:var(--kt6F6357);margin-top:6px">El "extra %" del último escalón es el tope máximo del bono Premium+ (se suma al % del mix base).</div>
   </div>`;
   // ── Catálogo de productos: qué código entra al promedio y cuál es Mix Premium ──
   var prodCat=(DATA&&DATA.prodCatalog)||{};
@@ -2285,7 +2297,8 @@ function saveTierConfig(){ if(!reqSuper())return;
     u1:parseFloat(document.getElementById('pm-u1')?.value),
     e1:parseFloat(document.getElementById('pm-e1')?.value),
     u2:parseFloat(document.getElementById('pm-u2')?.value),
-    e2:parseFloat(document.getElementById('pm-e2')?.value)};
+    e2:parseFloat(document.getElementById('pm-e2')?.value),
+    u3:parseFloat(document.getElementById('pm-u3')?.value)||0, e3:parseFloat(document.getElementById('pm-e3')?.value)||0};
   for(const k in pcfg){if(!isFinite(pcfg[k]))pcfg[k]=DEFAULT_PREM_CFG[k];}
   localStorage.setItem('premCfg04mas',JSON.stringify(pcfg));
   const evalSel=document.getElementById('eval-period')?.value;
@@ -2603,14 +2616,14 @@ var EQ_PRODS=[
  {id:'prem20',rx:/PREMIUM[^0-9]*20|20[^0-9]*PREMIUM/i,name:'Silver Kan Premium 20 kg',cost:301.96,price:439.66},
  {id:'prem25',rx:/PREMIUM/i,name:'Silver Kan Premium 25 kg',cost:377.46,price:500},
  {id:'cat15',rx:/SILVER\s*CAT\s*15/i,name:'Silver Cat 15 kg',cost:221.8,price:341},
- {id:'cat5',rx:/SILVER\s*CAT/i,name:'Silver Cat 5 kg',cost:73.93,price:124},
+ {id:'cat5',rx:/SILVER\s*CAT/i,name:'Silver Cat 5 kg',cost:73.934,price:124},
  {id:'cach20',rx:/CACHORRO[^0-9]*20/i,name:'Silver Kan Cachorro 20 kg',cost:296.43,price:357},
- {id:'cach5',rx:/CACHORRO/i,name:'Silver Kan Cachorro 5 kg',cost:74.11,price:102},
- {id:'sk18_25',rx:/18%[^0-9]*25|18[^0-9]*25/i,name:'Silver Kan 18% 25 kg',cost:285.61,price:350},
- {id:'sk18_5',rx:/18%|18\b/i,name:'Silver Kan 18% 5 kg',cost:57.12,price:77},
+ {id:'cach5',rx:/CACHORRO/i,name:'Silver Kan Cachorro 5 kg',cost:74.108,price:102},
+ {id:'sk18_25',rx:/18%[^0-9]*25|18[^0-9]*25/i,name:'Silver Kan 18% 25 kg',cost:285.16,price:350},
+ {id:'sk18_5',rx:/18%|18\b/i,name:'Silver Kan 18% 5 kg',cost:57.032,price:77},
  {id:'kk25',rx:/KAN\s*KAN[^0-9]*25/i,name:'Kan Kan 25 kg',cost:246.5,price:325},
  {id:'kk20',rx:/KAN\s*KAN[^0-9]*20|KAN\s*KAN/i,name:'Kan Kan 20 kg',cost:197.2,price:261},
- {id:'miboob',rx:/MI\s*BOOB/i,name:'Mi Boob 20 kg',cost:198.96,price:250}
+ {id:'miboob',rx:/MI\s*BOOB/i,name:'Mi Boob 20 kg',cost:198.56,price:250}
 ];
 function getGastosFijos(){var v=parseFloat(localStorage.getItem('gastosFijos04mas'));return isFinite(v)?v:0;}
 function getProdCfg(){try{return JSON.parse(localStorage.getItem('prodCfg04mas')||'{}');}catch(e){return {};}}
@@ -2762,18 +2775,18 @@ function renderEquilibrio(){
 
 // ====== RENTABILIDAD (solo en el tablero; costos NUNCA se publican) ======
 const COSTOS_DEF=[
- {code:'04MAS001',name:'SILVER KAN PREMIUM +22% 25 KG',costo:377.46,precio:540},
- {code:'04MAS0019',name:'SILVER KAN PREMIUM 20 KGS',costo:301.96,precio:439.66},
- {code:'04MAS006',name:'SILVER CAT 15 KGS',costo:221.8,precio:341},
- {code:'04MAS007',name:'SILVER CAT 5 KGS',costo:73.93,precio:124},
- {code:'04MAS009',name:'KAN KAN 20 KGS',costo:197.2,precio:261},
- {code:'04MAS0020',name:'KAN KAN 25 KG',costo:246.5,precio:325},
- {code:'04MAS008',name:'MI BOOB 20 KGS',costo:198.96,precio:250},
- {code:'04MAS010',name:'PET FOOD 20 KG (R)',costo:175.99,precio:224},
- {code:'04MAS003',name:'SILVER KAN 18% 25 KGS',costo:285.61,precio:350},
- {code:'04MAS002',name:'SILVER KAN 18% 5 KGS',costo:57.12,precio:77},
- {code:'04MAS004',name:'SILVER KAN CACHORRO 20 KGS',costo:296.43,precio:357},
- {code:'04MAS005',name:'SILVER KAN CACHORRO 5 KGS',costo:74.11,precio:102}
+ {code:'04MAS001',name:'SILVER KAN PREMIUM +22% 25 KG',costo:377.46,precio:500,diamante:510},
+ {code:'04MAS0019',name:'SILVER KAN PREMIUM 20 KGS',costo:301.96,precio:439.66,diamante:449},
+ {code:'04MAS006',name:'SILVER CAT 15 KGS',costo:221.8,precio:341,diamante:348},
+ {code:'04MAS007',name:'SILVER CAT 5 KGS',costo:73.934,precio:124,diamante:127},
+ {code:'04MAS009',name:'KAN KAN 20 KGS',costo:197.2,precio:261,diamante:268},
+ {code:'04MAS0020',name:'KAN KAN 25 KG',costo:246.5,precio:325,diamante:333},
+ {code:'04MAS008',name:'MI BOOB 20 KGS',costo:198.56,precio:250,diamante:255},
+ {code:'04MAS010',name:'PET FOOD 20 KG (R)',costo:175.99,precio:224,diamante:229},
+ {code:'04MAS003',name:'SILVER KAN 18% 25 KGS',costo:285.16,precio:350,diamante:357},
+ {code:'04MAS002',name:'SILVER KAN 18% 5 KGS',costo:57.032,precio:77,diamante:79},
+ {code:'04MAS004',name:'SILVER KAN CACHORRO 20 KGS',costo:296.43,precio:357,diamante:368},
+ {code:'04MAS005',name:'SILVER KAN CACHORRO 5 KGS',costo:74.108,precio:102,diamante:105}
 ];
 function _pk(s){return (s||'').toUpperCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]/g,'');}
 // Clave de producto por FAMILIA + presentación. Odoo escribe el mismo producto de muchas
@@ -2829,6 +2842,9 @@ const PLANTA_DEF={'MIBOOB|20':258,'PETFOOD|20':224,'SILVERKAN|25':350,'SILVERKAN
   'PREMIUM|20':439.66,'PREMIUM|25':500,'PREMIUM|25+2':580};
 const FLETE_CFG_DEF={modo:'planta',sobre:{DIAMANTE:0,PLATINO:2.5,ORO:5,PLATA:7,GENERAL:9},
   lista:{DIAMANTE_PLUS:'DIAMANTE',DIAMANTE:'DIAMANTE',PLATINO:'PLATINO',ORO:'ORO',PLATA:'PLATA',BRONCE:'GENERAL',COBRE:'GENERAL',INICIAL:'GENERAL'}};
+// Escalera 2027: lista = Diamante × (1 + sobreprecio). Escalón 2% entre listas; Inicial = Plata + 1% (lista GENERAL).
+const FLETE_CFG_2027={modo:'niveles',sobre:{DIAMANTE:0,PLATINO:2,ORO:4.04,PLATA:6.1208,GENERAL:7.182008},
+  lista:{DIAMANTE:'DIAMANTE',PLATINO:'PLATINO',ORO:'ORO',PLATA:'PLATA',INICIAL:'GENERAL'}};
 function getFleteCfg(){let o=null;try{o=JSON.parse(localStorage.getItem('fleteCfg04mas')||'null');}catch(e){}
   const d=JSON.parse(JSON.stringify(FLETE_CFG_DEF));
   if(o&&typeof o==='object'){if(o.modo)d.modo=o.modo;Object.assign(d.sobre,o.sobre||{});Object.assign(d.lista,o.lista||{});}
@@ -3095,7 +3111,7 @@ function renderRentabilidad(){
       +'<div style="font-size:.68rem;color:var(--kt5A4E42);margin-top:4px">Odoo trae el flete dentro del precio del saco. Si se deja como venta, el margen se infla (el camión no está en el costo del saco). '
       +(fc.modo==='niveles'?'Precio de planta = precio Diamante del producto (⚙ Costos y precios) × sobreprecio de la lista del nivel: '
           +['DIAMANTE','PLATINO','ORO','PLATA','GENERAL'].map(li=>li.charAt(0)+li.slice(1).toLowerCase()+' <input type="number" step="0.25" value="'+(fc.sobre[li]||0)+'" onchange="setFleteSobre(\''+li+'\',this.value)" style="width:48px;font-size:.68rem;padding:1px 4px;border:1px solid var(--kdEADFD3);border-radius:4px">%').join(' · ')
-          +' (Inicial, Cobre y Bronce compran en General).'
+          +(esquemaVigente()==='2027'?' (Inicial compra en General).':' (Inicial, Cobre y Bronce compran en General).')
         :fc.modo==='planta'?'Precio de planta = Lista 1 de cada producto, editable en ⚙ Costos y precios (columna "Precio planta"). Cuando Odoo tenga las 5 listas, cambie a la segunda opción.':'')+'</div></div>'; }
   // filtros
   const opt=(arr,sel)=>'<option value="">Todos</option>'+arr.map(x=>'<option'+(x===sel?' selected':'')+'>'+x+'</option>').join('');
@@ -3640,7 +3656,7 @@ function construirLibroDescuentos(opts){
   par[18]=rowOf('¿Mes de la META premium? (6 cerrados antes del corte)',flagF(19));
   par[19]=[]; par[20]=['Niveles del programa'];
   par[21]=['Nivel','Mín. sacos/mes','% fijo','% bono crecimiento','% bono premium base','Umbral de crecimiento (%)','Tope máx. (%)'];
-  tiers.forEach((t,i)=>{par[T0-1+i]=[t.name,t.min,t.fijo,t.kc,t.kp,t.uc,{f:'C'+(T0+i)+'+D'+(T0+i)+'+E'+(T0+i)+'+$B$'+(P0+4),v:t.fijo+t.kc+t.kp+(pc.e2||0)}];});
+  tiers.forEach((t,i)=>{par[T0-1+i]=[t.name,t.min,t.fijo,t.kc,t.kp,t.uc,{f:'C'+(T0+i)+'+D'+(T0+i)+'+E'+(T0+i)+'+$B$'+(P0+4),v:t.fijo+t.kc+t.kp+premTope(pc)}];});
   par[TL+1]=[]; par[TL+1]=['Bono Premium (mix = sacos premium del periodo ÷ meta mensual del cliente × 100)'];
   par[P0-1]=['Mix mínimo para el bono premium base (%)',pBase];
   par[P0]=['Premium+: primer escalón, mix ≥ (%)',pc.u1];
@@ -3674,7 +3690,7 @@ function construirLibroDescuentos(opts){
     const prOk=ini?0:(alcanza(prU,pBase,den)?1:0);
     const boost=ini?0:premBoostSac(prU,den,pc);
     const calc=ini?0:(t.fijo+crece*t.kc+prOk*t.kp+boost);
-    const tope=ini?0:(t.fijo+t.kc+t.kp+(pc.e2||0));
+    const tope=ini?0:(t.fijo+t.kc+t.kp+premTope(pc));
     const dProg=c.desc||0;
     const pol=(typeof descPolitica==='function')?descPolitica(c):dProg;
     const efec=(typeof descEfec==='function')?descEfec(c):pol;
@@ -3700,7 +3716,7 @@ function construirLibroDescuentos(opts){
       f('IF(N'+R+'>0,L'+R+'/N'+R+'*100,0)',mix,'0.00'),                                                        // O
       f('ROUNDDOWN(O'+R+',1)',Math.floor(mix*10)/10,'0.0'),                                                    // P
       f('IF(F'+R+'="INICIAL",0,IF(AND(N'+R+'>0,ROUND(L'+R+',0)>=MAX(1,ROUNDDOWN('+PR.base+'*ROUND(N'+R+',0)/100,0))),1,0))',prOk),                                            // Q
-      f('IF(OR(F'+R+'="INICIAL",N'+R+'<=0),0,IF(ROUND(L'+R+',0)>=MAX(1,ROUNDDOWN('+PR.u2+'*ROUND(N'+R+',0)/100,0)),'+PR.e2+',IF(ROUND(L'+R+',0)>=MAX(1,ROUNDDOWN('+PR.u1+'*ROUND(N'+R+',0)/100,0)),'+PR.e1+',0)))',boost,'0.00'),// R
+      f('IF(OR(F'+R+'="INICIAL",N'+R+'<=0),0,'+((PR.u3>0)?('IF(ROUND(L'+R+',0)>=MAX(1,ROUNDDOWN('+PR.u3+'*ROUND(N'+R+',0)/100,0)),'+PR.e3+','):'')+'IF(ROUND(L'+R+',0)>=MAX(1,ROUNDDOWN('+PR.u2+'*ROUND(N'+R+',0)/100,0)),'+PR.e2+',IF(ROUND(L'+R+',0)>=MAX(1,ROUNDDOWN('+PR.u1+'*ROUND(N'+R+',0)/100,0)),'+PR.e1+',0))'+((PR.u3>0)?')':'')+')',boost,'0.00'),// R
       f('INDEX('+tRng('C')+',MATCH(F'+R+','+tRng('A')+',0))',t.fijo,'0.00'),                                    // S
       f('INDEX('+tRng('D')+',MATCH(F'+R+','+tRng('A')+',0))',t.kc,'0.00'),                                      // T
       f('INDEX('+tRng('E')+',MATCH(F'+R+','+tRng('A')+',0))',t.kp,'0.00'),                                      // U
@@ -4883,7 +4899,7 @@ function renderProductos(){
 const DEF_VPARAMS={capTonMes:5700,gTarget:0.07,metaNuevos:6};
 function getVParams(){return Object.assign({},DEF_VPARAMS,JSON.parse(localStorage.getItem('ventasParams04mas')||'{}'));}
 // ── Configuración en la nube: abrir el link en cualquier navegador y jalar toda la config ──
-var CFG_KEYS=['prodCfg04mas','descEsp04mas','descBloqueados04mas','nuevoCfg04mas','nuevoAuth04mas','ventasParams04mas','tierCfg04mas_v6','premCfg04mas','cobreCfg04mas','aiCfg04mas','resumenEmailCfg04mas','alertasAutoCfg04mas','evalPeriod04mas','mapping04mas','vendCfg04mas','dirCfg04mas','gastosFijos04mas','cloudCfg04mas','costos04mas','mesDesc04mas','cierreCatOv04mas','proyCfg04mas','bonos04mas','corte04mas','corteDet04mas','proyEdits04mas','stockProd04mas'];
+var CFG_KEYS=['esquema04mas','fleteCfg04mas','prodCfg04mas','descEsp04mas','descBloqueados04mas','nuevoCfg04mas','nuevoAuth04mas','ventasParams04mas','tierCfg04mas_v6','premCfg04mas','cobreCfg04mas','aiCfg04mas','resumenEmailCfg04mas','alertasAutoCfg04mas','evalPeriod04mas','mapping04mas','vendCfg04mas','dirCfg04mas','gastosFijos04mas','cloudCfg04mas','costos04mas','mesDesc04mas','cierreCatOv04mas','proyCfg04mas','bonos04mas','corte04mas','corteDet04mas','proyEdits04mas','stockProd04mas'];
 function _cfgBundle(){var o={};CFG_KEYS.forEach(function(k){var v=localStorage.getItem(k);if(v!=null)o[k]=v;});
   if(o['cloudCfg04mas']){try{var c=JSON.parse(o['cloudCfg04mas']);delete c.secret;o['cloudCfg04mas']=JSON.stringify(c);}catch(e){delete o['cloudCfg04mas'];}}
   return o;}
@@ -6788,7 +6804,7 @@ function renderSeguimiento(){
   rows.sort((a,b)=>(b.promMes||0)-(a.promMes||0));
   const cnt={}; DATA.clients.forEach(c=>cnt[c.nivel]=(cnt[c.nivel]||0)+1);
   let head='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">';
-  ['DIAMANTE_PLUS','DIAMANTE','PLATINO','ORO','PLATA','BRONCE','COBRE'].forEach(n=>{head+='<div style="background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-left:4px solid '+_nivColor(n)+';border-radius:8px;padding:7px 11px"><div style="font-weight:800;color:'+_nivColor(n)+'">'+n+'</div><div style="font-size:.8rem;color:var(--kt281E12)">'+(cnt[n]||0)+' clientes</div></div>';});
+  getTierCfg(); TIER_ORDER.filter(n=>n!=='INICIAL').forEach(n=>{head+='<div style="background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-left:4px solid '+_nivColor(n)+';border-radius:8px;padding:7px 11px"><div style="font-weight:800;color:'+_nivColor(n)+'">'+n+'</div><div style="font-size:.8rem;color:var(--kt281E12)">'+(cnt[n]||0)+' clientes</div></div>';});
   head+='</div>';
   const pc=getPremCfg();
   const evalP=getEvalPeriod(); const mult=evalP==='MES'?1:3; const PW=evalP==='MES'?'mes':'trim';
@@ -6815,8 +6831,9 @@ function renderSeguimiento(){
     const premNeedP=metaSac(pc.umbralBase,baseVol);
     const mixNeed1=metaSac(pc.u1,baseVol);
     const mixNeed2=metaSac(pc.u2,baseVol);
+    const mixNeed3=(pc.u3>0)?metaSac(pc.u3,baseVol):0;
     const premOk=!!c.premOk; const mix=(c.mixPlus||0); const _bst=(c.boost!=null?c.boost:premBoost(mix,pc));
-    const topeMax=(t.fijo||0)+(t.kc||0)+(t.kp||0)+(pc.e2||0);
+    const topeMax=(t.fijo||0)+(t.kc||0)+(t.kp||0)+premTope(pc);
     let falta=[];
     if(c.nivel==='COBRE')falta.push('llegar a 600/mes para entrar a Bronce');
     else{
@@ -6824,7 +6841,8 @@ function renderSeguimiento(){
       if(!premOk)falta.push('premium ≥'+pc.umbralBase+'% ('+fmt(premNeedP)+' sacos)');
       if(!(_bst>0))falta.push('comprar '+fmt(mixNeed1)+' sacos en cualquier presentación de premium o gato → +'+pc.e1+'% extra');
       else if(_bst<pc.e2)falta.push('comprar '+fmt(mixNeed2)+' sacos en cualquier presentación de premium o gato → +'+pc.e2+'% extra');
-      if(c.crecio&&premOk&&_bst>=pc.e2)falta.push('✓ ya está al tope máximo '+topeMax.toFixed(1)+'%');
+      else if(pc.u3>0&&_bst<pc.e3)falta.push('comprar '+fmt(mixNeed3)+' sacos en cualquier presentación de premium o gato → +'+pc.e3+'% extra');
+      if(c.crecio&&premOk&&_bst>=premTope(pc))falta.push('✓ ya está al tope máximo '+topeMax.toFixed(1)+'%');
     }
     h+='<tr>'+
       '<td style="color:var(--kt281E12);max-width:190px;overflow:hidden;text-overflow:ellipsis"><span onclick="showCliProd(\''+c.nombre.replace(/'/g,"\\'")+'\')" title="Ver compras por producto y mes" style="cursor:pointer;border-bottom:1px dotted var(--kd7C93B8)">'+c.nombre+'</span></td>'+
@@ -6999,6 +7017,87 @@ function applyRole(){
   var b=document.getElementById('btn-super'); if(b){ b.textContent=SK_SUPER?'🔓 Super-usuario':'🔒 Modo visor'; b.style.background=SK_SUPER?'#1D7A45':'var(--linea-2)'; b.style.color=SK_SUPER?'#fff':'var(--tinta)'; }
   // si el visor está en una pestaña no permitida, mándalo a la primera permitida
   if(!SK_SUPER){ var ap=document.querySelector('.pane.active'); if(ap){ var id=ap.id.replace('pane-',''); if(VISOR_TABS.indexOf(id)<0 && typeof showTab==='function') showTab('grafica'); } }
+  if(SK_SUPER) setTimeout(migrarEsquema2027,300);
+}
+
+// ══ ESCALERA DE PRECIOS 2027 · cambio de esquema con respaldo ═══════════════════════════════
+// Al publicar esta versión, la PRIMERA vez que el master/super-usuario abre ventas.html:
+//  1) guarda el esquema anterior (niveles, bono premium, Cobre, flete, costos) en este equipo y
+//     en la nube (/skan/_respaldoEsquema2026), sin borrar nada;
+//  2) carga la Escalera 2027: 5 niveles (Inicial <700, Plata 700, Oro 2,500, Platino 5,000,
+//     Diamante 9,000; promedio de 6 meses), bono hasta 1.5% (0.5% crecimiento + Mix Premium+
+//     3/5/7.5/10% → 0.25/0.5/0.75/1%), Inicial sin bono, 5 listas escalonadas 2% y costos 2027;
+//  3) sube todo a la nube: vendedor, maestra y App Clientes lo toman solos.
+// En ⚙ Configuración → Niveles queda el botón para volver al esquema 2026 (y regresarlo a 2027).
+var ESQ2027_COSTO={'MIBOOB|20':198.56,'PETFOOD|20':175.99,'SILVERKAN|25':285.16,'SILVERKAN|25+1':296.56,'SILVERKAN|5':57.032,
+  'CACHORRO|20':296.43,'CACHORRO|5':74.108,'KANKAN|25':246.5,'KANKAN|20':197.2,'CAT|5':73.934,'CAT|15':221.8,
+  'PREMIUM|20':301.96,'PREMIUM|25':377.46,'PREMIUM|25+2':407.66};
+var ESQ2027_DIAM={'MIBOOB|20':255,'PETFOOD|20':229,'SILVERKAN|25':357,'SILVERKAN|25+1':357,'SILVERKAN|5':79,
+  'CACHORRO|20':368,'CACHORRO|5':105,'KANKAN|25':333,'KANKAN|20':268,'CAT|5':127,'CAT|15':348,
+  'PREMIUM|20':449,'PREMIUM|25':510,'PREMIUM|25+2':592};
+var ESQ_KEYS=['tierCfg04mas_v6','premCfg04mas','cobreCfg04mas','fleteCfg04mas','costos04mas'];
+function esquemaVigente(){ return localStorage.getItem('esquema04mas')||'2026'; }
+function _esqRecalc(){
+  try{ if(DATA){for(const c of DATA.clients){c.nivel=calcNivel(c.promMes);const d=calcDesc(c.nivel,c.qualMes||c.mesData,c.prodMes,DATA.completos,c.promMes);c.desc=d.desc;c.descMax=d.descMax;c.crecio=d.crecio;c.premOk=d.premOk;c.mixPrem=d.mixPrem;c.mixPlus=d.mixPlus;c.boost=d.boost;}} }catch(e){}
+  try{renderClienteTable();renderRiesgo();renderAlertas();renderConfig();if(typeof renderEquilibrio==='function')renderEquilibrio();if(typeof renderRentabilidad==='function')renderRentabilidad();}catch(e){}
+}
+function _esqCostos2027(){
+  var arr=getCostos();
+  arr.forEach(function(x){ var k=_famKey(x.name), e=_extraKg(x.name), key=e?(k+'+'+e):k;
+    var c=(ESQ2027_COSTO[key]!=null)?ESQ2027_COSTO[key]:ESQ2027_COSTO[k]; if(c!=null)x.costo=c;
+    var d=(ESQ2027_DIAM[key]!=null)?ESQ2027_DIAM[key]:ESQ2027_DIAM[k]; if(d!=null)x.diamante=d; });
+  saveCostos(arr);
+}
+function aplicarEscalera2027(manual){
+  if(!SK_SUPER)return false;
+  // 1) respaldo del esquema anterior (solo si aún no hay uno guardado)
+  var resp={fecha:new Date().toISOString()}; ESQ_KEYS.forEach(function(k){ resp[k]=localStorage.getItem(k); });
+  if(!localStorage.getItem('respaldoEsquema2026_04mas')){
+    try{Storage.prototype._setOrig.call(localStorage,'respaldoEsquema2026_04mas',JSON.stringify(resp));}catch(e){try{localStorage.setItem('respaldoEsquema2026_04mas',JSON.stringify(resp));}catch(e2){}}
+    try{ skFetch(_dbUrl()+'/skan/_respaldoEsquema2026.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(o){
+      if(!o) skFetch(_dbUrl()+'/skan/_respaldoEsquema2026.json',{method:'PUT',body:JSON.stringify(resp)}).catch(function(){}); }).catch(function(){}); }catch(e){}
+  }
+  // 2) esquema 2027
+  localStorage.setItem('tierCfg04mas_v6',JSON.stringify(DEFAULT_TIER_CFG));
+  localStorage.setItem('premCfg04mas',JSON.stringify(DEFAULT_PREM_CFG));
+  localStorage.setItem('cobreCfg04mas',JSON.stringify(Object.assign({},DEFAULT_COBRE_CFG,{enabled:false})));
+  localStorage.setItem('fleteCfg04mas',JSON.stringify(FLETE_CFG_2027));
+  _esqCostos2027();
+  localStorage.setItem('esquema04mas','2027');
+  getTierCfg();
+  // 3) a la nube y a recalcular
+  pushConfigCloud(true);
+  _esqRecalc();
+  try{ if(DATA&&typeof autoPublishCloud==='function')autoPublishCloud(); }catch(e){}
+  alert('✅ Escalera de precios 2027 aplicada.\n\n• 5 niveles: Inicial (<700), Plata (700+), Oro (2,500+), Platino (5,000+), Diamante (9,000+), con el promedio de 6 meses.\n• Bono hasta 1.5%: 0.5% por crecimiento + Mix Premium+ hasta 1%. Inicial y bloqueados sin bono.\n• 5 listas escalonadas 2% y costos 2027.\n\nEl esquema anterior quedó respaldado. Si lo necesitas: ⚙ Configuración → Niveles → «Volver al esquema 2026».'+(manual?'':'\n\n(Se aplicó solo porque es la primera vez que abres esta versión.)'));
+  return true;
+}
+function volverEsquema2026(){
+  if(!reqSuper())return;
+  var raw=localStorage.getItem('respaldoEsquema2026_04mas');
+  var aplicar=function(r){
+    if(!r){alert('No encontré el respaldo del esquema 2026.');return;}
+    if(!confirm('¿Regresar al esquema 2026 (8 niveles, descuento fijo en factura, costos anteriores)?\nLa Escalera 2027 se puede volver a aplicar desde aquí mismo.'))return;
+    ESQ_KEYS.forEach(function(k){ if(r[k]!=null)localStorage.setItem(k,r[k]); else localStorage.removeItem(k); });
+    localStorage.setItem('esquema04mas','2026-respaldo');
+    getTierCfg(); pushConfigCloud(true); _esqRecalc();
+    try{ if(DATA&&typeof autoPublishCloud==='function')autoPublishCloud(); }catch(e){}
+    alert('✅ Listo: el programa volvió al esquema 2026.');
+  };
+  if(raw){ try{aplicar(JSON.parse(raw));}catch(e){aplicar(null);} return; }
+  skFetch(_dbUrl()+'/skan/_respaldoEsquema2026.json',{cache:'no-store'}).then(function(r){return r.json();}).then(aplicar).catch(function(){aplicar(null);});
+}
+function reaplicarEscalera2027(){ if(!reqSuper())return; if(!confirm('¿Aplicar la Escalera de precios 2027?'))return; aplicarEscalera2027(true); }
+// Primera vez con esta versión: solo el super-usuario la aplica (después de tomar la config de la nube).
+function migrarEsquema2027(){ try{ if(!SK_SUPER||!_cfgListo)return; if(localStorage.getItem('esquema04mas'))return; aplicarEscalera2027(false); }catch(e){} }
+function esquemaPanelHtml(){
+  var v=esquemaVigente(), es27=(v==='2027');
+  return '<div style="margin:0 0 12px;background:var(--kbFFFFFF);border:1px solid var(--kdEADFD3);border-left:4px solid var(--ktA80810);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
+    +'<div style="flex:1;min-width:220px"><div style="font-size:.82rem;font-weight:800;color:var(--kt281E12)">Esquema vigente: '+(es27?'Escalera de precios 2027 (5 niveles)':'Esquema 2026 (8 niveles)')+'</div>'
+    +'<div style="font-size:.7rem;color:var(--kt5A4E42)">'+(es27?'Inicial <700 · Plata 700+ · Oro 2,500+ · Platino 5,000+ · Diamante 9,000+ · bono hasta 1.5% · 5 listas escalonadas 2%.':'Descuento fijo por nivel en factura.')+'</div></div>'
+    +(es27?'<button onclick="volverEsquema2026()" style="background:var(--kbFFFFFF);color:var(--ktA80810);border:1px solid var(--ktA80810);border-radius:6px;padding:5px 12px;font-weight:700;font-size:.74rem;cursor:pointer">↩ Volver al esquema 2026</button>'
+          :'<button onclick="reaplicarEscalera2027()" style="background:var(--kbC8102E);color:var(--ktFFFFFF);border:none;border-radius:6px;padding:5px 12px;font-weight:700;font-size:.74rem;cursor:pointer">Aplicar Escalera 2027</button>')
+    +'</div>';
 }
 function toggleSuper(){ setTimeout(function(){try{renderMapeoTable();}catch(e){}try{renderCorteBar();}catch(e){}},60);
   if(SK_SUPER){ SK_SUPER=false; applyRole(); return; }
@@ -8027,8 +8126,8 @@ syncBaselinesCloud();   // recupera del respaldo la base de años anteriores si 
     var c=hit.client, t=tierOf(c.avg||0);
     var quien=c.nombre+(hit.vendorLabel?(' — vendedor '+hit.vendorLabel):'');
     if(t[0]==='INICIAL'){
-      var ritmo=200*PMULT();
-      return quien+' todavía está en nivel Inicial, sin descuento. Necesita comprar '+fmt(ritmo)+' sacos en el '+perWord()+' para entrar a Cobre y empezar a ganar descuento.';
+      var _sg=(typeof TIERS!=='undefined'&&TIERS.length>1)?TIERS[TIERS.length-2]:['COBRE',200]; var ritmo=(_sg[1]||200)*PMULT();
+      return quien+' todavía está en nivel Inicial, sin descuento. Necesita comprar '+fmt(ritmo)+' sacos en el '+perWord()+' para entrar a '+nivLab(_sg[0])+' y empezar a ganar '+(_sg[2]>0?'descuento':'bono')+'.';
     }
     var fijo=t[2],kc=t[3],kp=t[4],uc=t[5];
     var nx=nextTier(t[0]);
@@ -8040,16 +8139,18 @@ syncBaselinesCloud();   // recupera del respaldo la base de años anteriores si 
     var okCrec=(base>0&&hoy>0&&((hoy-base)/base*100)>=uc);
     var m1=metaSac(PREM.u1,refVol), m2=metaSac(PREM.u2,refVol), mBase=metaSac(PREM.base,refVol);
     var ok1=alcanza(pmNow,PREM.u1,refVol), ok2=alcanza(pmNow,PREM.u2,refVol);
-    var descMax=(fijo+kc+kp+PREM.e2);
+    var _u3=(PREM.u3>0), m3=_u3?metaSac(PREM.u3,refVol):0, ok3=_u3?alcanza(pmNow,PREM.u3,refVol):true;
+    var descMax=(fijo+kc+kp+Math.max(PREM.e2||0,_u3?(PREM.e3||0):0));
     var faltas=[];
     if(!okCrec && base>0){
       var metaCrec=Math.round(base*(1+uc/100));
       faltas.push('crecer a '+fmt(metaCrec)+' sacos este '+perWord()+' (lleva '+fmt(hoy)+', compró '+fmt(base)+' en '+prevLabelApp()+') para ganar +'+kc.toFixed(2)+'%');
     }
     if(!okPrem)faltas.push('comprar '+fmt(Math.max(0,mBase-pbNow))+' sacos más de premium base para ganar +'+kp.toFixed(2)+'%');
-    if(!ok2){
+    if(!(ok2&&ok3)){
       if(!ok1)faltas.push('comprar '+fmt(Math.max(0,m1-pmNow))+' sacos más de premium o gato para el primer escalón extra (+'+PREM.e1.toFixed(2)+'%)');
-      else faltas.push('comprar '+fmt(Math.max(0,m2-pmNow))+' sacos más de premium o gato para subir al segundo escalón extra (+'+PREM.e2.toFixed(2)+'%)');
+      else if(!ok2)faltas.push('comprar '+fmt(Math.max(0,m2-pmNow))+' sacos más de premium o gato para subir al segundo escalón extra (+'+PREM.e2.toFixed(2)+'%)');
+      else faltas.push('comprar '+fmt(Math.max(0,m3-pmNow))+' sacos más de premium o gato para subir al tercer escalón extra (+'+(+PREM.e3).toFixed(2)+'%)');
     }
     var msg=quien+' está en nivel '+nivLab(t[0])+'. Para llegar al descuento máximo de su nivel ('+descMax.toFixed(2)+'%) le falta: ';
     msg+=faltas.length? faltas.join('; ')+'.' : 'nada — ya tiene el máximo de su nivel.';

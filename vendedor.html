@@ -193,7 +193,8 @@ const PREM_CODES=['04MAS001','04MAS0011','04MAS0019','04MAS006']; // Silver Kan 
 // cada vez que el super-usuario guarda ahí, y fetchTierCfgLive() la jala a esta app para que
 // nunca haya que copiar estos números a mano en tres archivos distintos.
 const TIER_ORDER_FALLBACK=["DIAMANTE_PLUS","DIAMANTE","PLATINO","ORO","PLATA","BRONCE","COBRE","INICIAL"];
-const TIERS=[["DIAMANTE_PLUS",15000,2.0,0.75,0.75,2],["DIAMANTE",9000,2.0,0.25,0.25,2],["PLATINO",5000,1.75,0.5,0.25,3],["ORO",3000,1.5,0.5,0.5,6],["PLATA",1000,1.25,0.75,0.5,10],["BRONCE",600,1.0,0.75,0.75,20],["COBRE",200,0.75,0.75,1.0,30],["INICIAL",0,0,0,0,999]];
+// Escalera 2027 (respaldo si no hay internet; la configuración real llega de la nube). Sin fijo: bono 0.5% crecimiento + Mix Premium+.
+const TIERS=[["DIAMANTE",9000,0,0.5,0.25,2],["PLATINO",5000,0,0.5,0.25,3],["ORO",2500,0,0.5,0.25,6],["PLATA",700,0,0.5,0.25,10],["INICIAL",0,0,0,0,999]];
 function fetchTierCfgLive(){
   if(!CLOUD.db)return;
   const url=CLOUD.db.replace(/\/$/,'')+'/skan/_config.json';
@@ -210,7 +211,8 @@ function fetchTierCfgLive(){
   }).catch(()=>{});
 }
 // Bono Premium+ (los % los define el gerente en el dashboard; aquí van los valores por defecto).
-let PREM={base:3,u1:5,e1:0.5,u2:7.5,e2:1.0};
+let PREM={base:3,u1:5,e1:0.25,u2:7.5,e2:0.5,u3:10,e3:0.75};
+function premTopeV(){return Math.max(+PREM.e2||0,(PREM.u3>0?(+PREM.e3||0):0));}
 let COBRE={enabled:false,opcion:1,pct:0.5,min:300,umbral:20}; // nivel Cobre (lo define el gerente)
 let AI_CFG={enabled:false,model:'haiku',endpoint:''}; // asistente de IA (lo activa el gerente desde ventas.html)
 let PROSPECTS=[], VENTAS=null, ALERTAS=null; let VIEW='clientes'; let CARDOPEN=false;
@@ -222,14 +224,14 @@ function viewTabs(){return '<div style="display:flex;gap:6px;margin-bottom:10px;
 // El resto de los vendedores sigue viendo únicamente su propia cartera.
 function _kp(s){return (s||'').toString().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
 function esAdminApp(){var k=_kp(CLOUD.v||APPVEND||'');return k==='ADMINISTRACION'||k==='ADMINISTRACIN';}
-function premBoost(mix){return mix>=PREM.u2?PREM.e2:(mix>=PREM.u1?PREM.e1:0);}
+function premBoost(mix){return (PREM.u3>0&&mix>=PREM.u3)?PREM.e3:(mix>=PREM.u2?PREM.e2:(mix>=PREM.u1?PREM.e1:0));}
 // Metas premium en SACOS CERRADOS: la meta es el % × promedio redondeado HACIA ABAJO (nunca menos de 1 saco),
 // y el bono se desbloquea cuando los sacos comprados llegan a esa meta. Antes la app mostraba la meta redondeada
 // (7.5% de 1,775 = 133.125 → "133") pero el bono se evaluaba con el % exacto (133/1,775 = 7.49% < 7.5%): el cliente
 // compraba lo que se le pidió y no se le desbloqueaba (caso Moisés López). Ahora lo que se pide es lo que se exige.
 function metaSac(pct,ref){ ref=Math.round(ref||0); if(!(ref>0)) return Infinity; return Math.max(1,Math.floor((pct||0)*ref/100+1e-9)); }
 function alcanza(sacos,pct,ref){ return Math.round(sacos||0)>=metaSac(pct,ref); }
-function premBoostSac(sacos,ref){return alcanza(sacos,PREM.u2,ref)?PREM.e2:(alcanza(sacos,PREM.u1,ref)?PREM.e1:0);}
+function premBoostSac(sacos,ref){return (PREM.u3>0&&alcanza(sacos,PREM.u3,ref))?PREM.e3:(alcanza(sacos,PREM.u2,ref)?PREM.e2:(alcanza(sacos,PREM.u1,ref)?PREM.e1:0));}
 const NIVLAB={DIAMANTE_PLUS:'DIAMANTE PLUS'};
 const MES_NOM={1:'enero',2:'febrero',3:'marzo',4:'abril',5:'mayo',6:'junio',7:'julio',8:'agosto',9:'septiembre',10:'octubre',11:'noviembre',12:'diciembre'};
 const Q_GROUPS=[[[2,3,4],'Feb–Abr'],[[5,6,7],'May–Jul'],[[8,9,10],'Ago–Oct'],[[11,12,1],'Nov–Ene']];
@@ -338,7 +340,7 @@ function applyPayload(p){
   if(!MESCURSO&&!MESEVAL&&APPMONTH){ MESCURSO=APPMONTH; MESEVAL=((APPMONTH-2+12)%12)+1; MESANT=((APPMONTH-3+12)%12)+1; }
   APPQ=p.q||(APPMONTH?quarterOf(APPMONTH):null);
   APPUPDATED=p.updatedStr||'';
-  if(p.prem){PREM=Object.assign({base:3,u1:5,e1:0.5,u2:7.5,e2:1.0},p.prem);} // % del Bono Premium+ definidos por el gerente
+  if(p.prem){PREM=Object.assign({base:3,u1:5,e1:0.5,u2:7.5,e2:1.0,u3:0,e3:0},p.prem);} // % del Bono Premium+ definidos por el gerente
   APPEVAL=(p.evalPeriod==='MES'||p.evalPeriod==='TRIM')?p.evalPeriod:'TRIM';   // periodo de evaluación
   APPEVALLABEL=p.evalLabel||'';
   if(p.cobre)COBRE=Object.assign({enabled:false,opcion:1,pct:0.5,min:300,umbral:20},p.cobre);
@@ -1521,7 +1523,7 @@ function descBloques(c,t){
     pz.push({t:'Fijo de su nivel',v:fijo,ok:true});
     pz.push({t:'Creció '+(c.antSac!=null&&c.evalSac!=null?('de '+fmt(c.antSac)+' a '+fmt(c.evalSac)+' sacos'):('+'+uc+'%')),v:(c.crecio?kc:0),ok:!!c.crecio});
     pz.push({t:'Premium base ('+fmt(c.premEval||0)+' sacos, '+(c.mix||0).toFixed(1)+'%)',v:(c.premOk?kp:0),ok:!!c.premOk});
-    pz.push({t:'Premium+ '+((c.boost||0)>=PREM.e2?'escalón 2 (≥'+PREM.u2+'%)':((c.boost||0)>0?'escalón 1 (≥'+PREM.u1+'%)':'(no alcanzó el '+PREM.u1+'%)'))+' · mix '+(c.mixp||0).toFixed(1)+'%',v:(c.boost||0),ok:(c.boost||0)>0});
+    pz.push({t:'Premium+ '+((PREM.u3>0&&(c.boost||0)>=PREM.e3)?'escalón 3 (≥'+PREM.u3+'%)':(c.boost||0)>=PREM.e2?'escalón 2 (≥'+PREM.u2+'%)':((c.boost||0)>0?'escalón 1 (≥'+PREM.u1+'%)':'(no alcanzó el '+PREM.u1+'%)'))+' · mix '+(c.mixp||0).toFixed(1)+'%',v:(c.boost||0),ok:(c.boost||0)>0});
     h+='<div class="dbox">';
     h+='<div class="dtop"><div><div class="dlbl">Descuento que paga en '+(MESNOM[mesAct]||'este mes')+'</div>'+
        '<div class="dsub">'+(espApp(c)
@@ -1573,9 +1575,11 @@ function descBloques(c,t){
   h+=barra(m1>0?pmNow/m1*100:0, ok1?'#1D7A45':'#C8102E');
   h+='<div class="drow'+(ok2?' si':' no')+'"><span>'+(ok2?'✓':'○')+' Premium+ escalón 2 (mix ≥'+PREM.u2+'%): lleva '+fmt(pmNow)+' de '+fmt(m2)+' sacos</span><b>'+(ok2?('+'+PREM.e2.toFixed(2)+'%'):('+'+PREM.e2.toFixed(2)+'% pendiente'))+'</b></div>';
   h+=barra(m2>0?pmNow/m2*100:0, ok2?'#1D7A45':'#C8102E');
-  var sigMeta=ok2?null:(ok1?m2:m1);
-  var sigExtra=ok2?null:(ok1?PREM.e2:PREM.e1);
-  if(sigMeta!=null)h+='<div class="dhint">Con '+fmt(Math.max(0,sigMeta-pmNow))+' sacos más de premium o gato sube a +'+sigExtra.toFixed(2)+'% extra. Los dos escalones no se suman: cuenta el más alto que alcance.</div>';
+  var _u3=(PREM.u3>0), m3=_u3?metaSac(PREM.u3,refVol):0, ok3=_u3?alcanza(pmNow,PREM.u3,refVol):true;
+  if(_u3){ h+='<div class="drow'+(ok3?' si':' no')+'"><span>'+(ok3?'✓':'○')+' Premium+ escalón 3 (mix ≥'+PREM.u3+'%): lleva '+fmt(pmNow)+' de '+fmt(m3)+' sacos</span><b>'+(ok3?('+'+(+PREM.e3).toFixed(2)+'%'):('+'+(+PREM.e3).toFixed(2)+'% pendiente'))+'</b></div>'; h+=barra(m3>0?pmNow/m3*100:0, ok3?'#1D7A45':'#C8102E'); }
+  var sigMeta=(ok2&&ok3)?null:(ok2?m3:(ok1?m2:m1));
+  var sigExtra=(ok2&&ok3)?null:(ok2?PREM.e3:(ok1?PREM.e2:PREM.e1));
+  if(sigMeta!=null)h+='<div class="dhint">Con '+fmt(Math.max(0,sigMeta-pmNow))+' sacos más de premium o gato sube a +'+sigExtra.toFixed(2)+'% extra. Los escalones no se suman: cuenta el más alto que alcance.</div>';
   else h+='<div class="dhint">Ya está en el Premium+ máximo.</div>';
   h+='</div>';
   return h;
@@ -1596,14 +1600,15 @@ function showCard(name){
   const nextQ=nx?nx[1]*M:null;
   const gBase=baseCrecApp(c);              // periodo ANTERIOR: es contra esto que se mide el crecimiento
   const growQ=(t[0]==='INICIAL'||gBase<=0)?null:Math.round(gBase*(1+uc/100));
-  const bronceRitmo=200*M;
+  const _sigIni=(TIERS.length>1?TIERS[TIERS.length-2]:['COBRE',200]);   // nivel al que sube un Inicial (Escalera 2027: Plata 700)
+  const bronceRitmo=(_sigIni[1]||200)*M;
   const refVol=Math.round((c.avg||0)*M);                 // referencia = PROMEDIO MENSUAL del cliente × periodo (evita mañosos)
   const premNeedQ=metaSac(PREM.base,refVol);
   const qpBasePct=(refVol>0)?(qpbNow/refVol*100):0;     // % premium BASE vs promedio → 3%
   const qpMixPct=(refVol>0)?(qpNow/refVol*100):0;       // % familia MIX vs promedio → +0.5/+1%
   const premOk=alcanza(qpbNow,PREM.base,refVol);
   const curBoost=premBoostSac(qpNow,refVol);
-  const descMax=t[0]==='INICIAL'?0:(fijo+kc+kp+PREM.e2);
+  const descMax=t[0]==='INICIAL'?0:(fijo+kc+kp+premTopeV());
   const app=document.getElementById('app');
   // avance del periodo en curso
   let qnow='';
@@ -1611,13 +1616,13 @@ function showCard(name){
     const meta=maintainQ; const pct=meta>0?Math.min(100,Math.round(qtdNow/meta*100)):0;
     const faltaMant=Math.max(0,maintainQ-qtdNow);
     const s=t[0]==='INICIAL'
-      ? (qtdNow>=bronceRitmo? 'Ya lleva ritmo para entrar a Cobre este '+PW+'.' : 'Le faltan '+fmt(bronceRitmo-qtdNow)+' sacos en el '+PW+' para el ritmo de Cobre.')
+      ? (qtdNow>=bronceRitmo? 'Ya lleva ritmo para entrar a '+nivLab(_sigIni[0])+' este '+PW+'.' : 'Le faltan '+fmt(bronceRitmo-qtdNow)+' sacos en el '+PW+' para el ritmo de '+nivLab(_sigIni[0])+'.')
       : (faltaMant<=0? '✓ Ya aseguró el volumen para mantener '+nivLab(t[0])+' este '+PW+'.' : 'Le faltan '+fmt(faltaMant)+' sacos en el '+PW+' para asegurar su nivel.');
     qnow='<div class="qnow"><div class="h">Va este '+PW+' ('+vitLab+')</div><div class="b">'+fmt(qtdNow)+' sacos</div><div class="bar"><i style="width:'+pct+'%"></i></div><div class="s">'+s+'</div></div>';
   }
   let need='';
   if(t[0]==='INICIAL'){
-    need='<div class="row no"><span class="t">Para entrar a Cobre y empezar a ganar descuento</span><span class="v">'+fmt(bronceRitmo)+' sacos<br>en el '+PW+'</span></div>';
+    need='<div class="row no"><span class="t">Para entrar a '+nivLab(_sigIni[0])+' y empezar a ganar '+(_sigIni[2]>0?'descuento':'bono')+'</span><span class="v">'+fmt(bronceRitmo)+' sacos<br>en el '+PW+'</span></div>';
   }else{
     need+='<h3>Para GANAR el tope de su nivel ('+(fijo+kc+kp).toFixed(2)+'%)</h3>';
     need+='<div class="row'+(premOk?' ok':' no')+'"><span class="t">Premium base ≥'+PREM.base+'% de su promedio<br><span style="font-size:11px;color:var(--kt5A4E42)">Silver Kan Premium 25/20 + Silver Cat 15 · va '+fmt(qpbNow)+' sacos ('+qpBasePct.toFixed(1)+'%) en '+vitLab+'</span></span><span class="v">'+fmt(premNeedQ)+' sacos<br>premium'+(premOk?' ✓':'')+'</span></div>';
@@ -1627,10 +1632,12 @@ function showCard(name){
     // Bono Premium+ — descuento EXTRA por subir el mix premium
     const need1=metaSac(PREM.u1,refVol);
     const need2=metaSac(PREM.u2,refVol);
+    const need3=(PREM.u3>0)?metaSac(PREM.u3,refVol):0;
     need+='<h3>Bono Premium+ · hasta '+descMax.toFixed(2)+'% (extra por más premium)</h3>';
     need+='<div style="font-size:11.5px;color:var(--kt281E12);padding:0 2px 8px">Cuenta cualquier presentación de <b>Premium (25 kg o 20 kg)</b> o <b>Silver Cat 15 kg</b>. Compra estos sacos en el '+PW+' para ganar el descuento extra:</div>';
     need+='<div class="row'+(alcanza(qpNow,PREM.u1,refVol)?' ok':'')+'"><span class="t">Comprar <b>'+fmt(need1)+' sacos</b> de premium o gato<br><span style="font-size:11px;color:var(--kt5A4E42)">(mix ≥'+PREM.u1+'%)</span></span><span class="v">+'+PREM.e1+'% extra'+(alcanza(qpNow,PREM.u1,refVol)?' ✓':'')+'</span></div>';
     need+='<div class="row'+(alcanza(qpNow,PREM.u2,refVol)?' ok':'')+'"><span class="t">Comprar <b>'+fmt(need2)+' sacos</b> de premium o gato<br><span style="font-size:11px;color:var(--kt5A4E42)">(mix ≥'+PREM.u2+'%)</span></span><span class="v">+'+PREM.e2+'% extra'+(alcanza(qpNow,PREM.u2,refVol)?' ✓':'')+'</span></div>';
+    if(PREM.u3>0)need+='<div class="row'+(alcanza(qpNow,PREM.u3,refVol)?' ok':'')+'"><span class="t">Comprar <b>'+fmt(need3)+' sacos</b> de premium o gato<br><span style="font-size:11px;color:var(--kt5A4E42)">(mix ≥'+PREM.u3+'%)</span></span><span class="v">+'+PREM.e3+'% extra'+(alcanza(qpNow,PREM.u3,refVol)?' ✓':'')+'</span></div>';
     need+='<div style="font-size:11px;color:var(--kt5A4E42);padding:2px 4px 8px">Va '+fmt(qpNow)+' sacos premium/gato ('+qpMixPct.toFixed(1)+'%) en '+vitLab+'. Bono actual del cliente: <b>+'+curBoost.toFixed(2)+'%</b>.</div>';
     need+='<h3>Para MANTENER o SUBIR de nivel</h3>';
     need+='<div class="row"><span class="t">Mantener '+nivLab(t[0])+'</span><span class="v">'+fmt(maintainQ)+' sacos<br>en el '+PW+'</span></div>';
@@ -1646,7 +1653,7 @@ function showCard(name){
        +'<div style="font-weight:800;color:var(--kt1D7A45);font-size:13px">✅ Descuento de arranque autorizado</div>'
        +'<div style="font-size:12px;color:var(--kt281E12);margin-top:3px;line-height:1.45">Gerencia le autorizó <b>'+c.nvAuth.pct+'%</b> por ser cliente nuevo'
        +(c.nvAuth.fecha?(' el '+c.nvAuth.fecha):'')+(c.nvAuth.vig?(', vigente '+c.nvAuth.vig+' meses'):'')+'. '
-       +'Ya está aplicado en su descuento. Cuando llegue a 200 sacos/mes entra a Cobre y sube.</div></div>'
+       +'Ya está aplicado en su descuento. Cuando llegue a '+fmt((TIERS.length>1?TIERS[TIERS.length-2]:['COBRE',200])[1])+' sacos/mes entra a '+nivLab((TIERS.length>1?TIERS[TIERS.length-2]:['COBRE',200])[0])+' y sube.</div></div>'
      : (esNuevoCand(c)
      ? '<div style="margin:10px 12px;padding:11px 13px;background:var(--kbFBF7F2);border:2px solid var(--kdDE0A14);border-radius:10px">'
        +'<div style="font-weight:800;color:var(--ktC8102E);font-size:13px">⭐ Cliente nuevo — pide autorización de descuento</div>'
@@ -1851,8 +1858,8 @@ if('serviceWorker' in navigator){ window.addEventListener('load', function(){ na
     var c=hit.client, t=tierOf(c.avg||0);
     var quien=c.nombre+(hit.vendorLabel?(' — vendedor '+hit.vendorLabel):'');
     if(t[0]==='INICIAL'){
-      var ritmo=200*PMULT();
-      return quien+' todavía está en nivel Inicial, sin descuento. Necesita comprar '+fmt(ritmo)+' sacos en el '+perWord()+' para entrar a Cobre y empezar a ganar descuento.';
+      var _sg=(typeof TIERS!=='undefined'&&TIERS.length>1)?TIERS[TIERS.length-2]:['COBRE',200]; var ritmo=(_sg[1]||200)*PMULT();
+      return quien+' todavía está en nivel Inicial, sin descuento. Necesita comprar '+fmt(ritmo)+' sacos en el '+perWord()+' para entrar a '+nivLab(_sg[0])+' y empezar a ganar '+(_sg[2]>0?'descuento':'bono')+'.';
     }
     var fijo=t[2],kc=t[3],kp=t[4],uc=t[5];
     var nx=nextTier(t[0]);
@@ -1864,16 +1871,18 @@ if('serviceWorker' in navigator){ window.addEventListener('load', function(){ na
     var okCrec=(base>0&&hoy>0&&((hoy-base)/base*100)>=uc);
     var m1=metaSac(PREM.u1,refVol), m2=metaSac(PREM.u2,refVol), mBase=metaSac(PREM.base,refVol);
     var ok1=alcanza(pmNow,PREM.u1,refVol), ok2=alcanza(pmNow,PREM.u2,refVol);
-    var descMax=(fijo+kc+kp+PREM.e2);
+    var _u3=(PREM.u3>0), m3=_u3?metaSac(PREM.u3,refVol):0, ok3=_u3?alcanza(pmNow,PREM.u3,refVol):true;
+    var descMax=(fijo+kc+kp+Math.max(PREM.e2||0,_u3?(PREM.e3||0):0));
     var faltas=[];
     if(!okCrec && base>0){
       var metaCrec=Math.round(base*(1+uc/100));
       faltas.push('crecer a '+fmt(metaCrec)+' sacos este '+perWord()+' (lleva '+fmt(hoy)+', compró '+fmt(base)+' en '+prevLabelApp()+') para ganar +'+kc.toFixed(2)+'%');
     }
     if(!okPrem)faltas.push('comprar '+fmt(Math.max(0,mBase-pbNow))+' sacos más de premium base para ganar +'+kp.toFixed(2)+'%');
-    if(!ok2){
+    if(!(ok2&&ok3)){
       if(!ok1)faltas.push('comprar '+fmt(Math.max(0,m1-pmNow))+' sacos más de premium o gato para el primer escalón extra (+'+PREM.e1.toFixed(2)+'%)');
-      else faltas.push('comprar '+fmt(Math.max(0,m2-pmNow))+' sacos más de premium o gato para subir al segundo escalón extra (+'+PREM.e2.toFixed(2)+'%)');
+      else if(!ok2)faltas.push('comprar '+fmt(Math.max(0,m2-pmNow))+' sacos más de premium o gato para subir al segundo escalón extra (+'+PREM.e2.toFixed(2)+'%)');
+      else faltas.push('comprar '+fmt(Math.max(0,m3-pmNow))+' sacos más de premium o gato para subir al tercer escalón extra (+'+(+PREM.e3).toFixed(2)+'%)');
     }
     var msg=quien+' está en nivel '+nivLab(t[0])+'. Para llegar al descuento máximo de su nivel ('+descMax.toFixed(2)+'%) le falta: ';
     msg+=faltas.length? faltas.join('; ')+'.' : 'nada — ya tiene el máximo de su nivel.';

@@ -87,7 +87,8 @@
   }
 
   /* ---------- niveles (mismo programa 04MAS de vendedor.html) ---------- */
-  var TIERS_BASE = [["DIAMANTE_PLUS", 15000, 2.0, 0.75, 0.75, 2], ["DIAMANTE", 9000, 2.0, 0.25, 0.25, 2], ["PLATINO", 5000, 1.75, 0.5, 0.25, 3], ["ORO", 3000, 1.5, 0.5, 0.5, 6], ["PLATA", 1000, 1.25, 0.75, 0.5, 10], ["BRONCE", 600, 1.0, 0.75, 0.75, 20], ["COBRE", 200, 0.75, 0.75, 1.0, 30], ["INICIAL", 0, 0, 0, 0, 999]];
+  // Escalera 2027 (respaldo; la configuración real llega de la nube con tierCfg04mas_v6)
+  var TIERS_BASE = [["DIAMANTE", 9000, 0, 0.5, 0.25, 2], ["PLATINO", 5000, 0, 0.5, 0.25, 3], ["ORO", 2500, 0, 0.5, 0.25, 6], ["PLATA", 700, 0, 0.5, 0.25, 10], ["INICIAL", 0, 0, 0, 0, 999]];
   var TIER_ORDER = ["DIAMANTE_PLUS", "DIAMANTE", "PLATINO", "ORO", "PLATA", "BRONCE", "COBRE", "INICIAL"];
   function tiersDeConfig(cfgRaw) {
     var cfg = null;

@@ -618,7 +618,8 @@ function ir(v, sinScroll){
 function ctx(){
   var y=ESTADO.yo, a=y.avance; if(!a) return null;
   var M=a.meta, r=a.row, T=y.tiers||[];
-  var PREM=Object.assign({base:3,u1:5,e1:0.5,u2:7.5,e2:1.0}, M.prem||{});
+  var PREM=Object.assign({base:3,u1:5,e1:0.5,u2:7.5,e2:1.0,u3:0,e3:0}, M.prem||{});
+  PREM.tope=Math.max(+PREM.e2||0,(PREM.u3>0?(+PREM.e3||0):0));
   var mesVit = M.mesVitrina || M.mesCurso || (M.mesEval?((M.mesEval%12)+1):0) || (new Date().getMonth()+1);
   var enCurso = !!M.mesCurso && M.mesCurso===mesVit;
   var tierOf=function(avg){ for(var i=0;i<T.length;i++){ if(avg>=T[i][1]) return T[i]; } return T[T.length-1]; };
@@ -639,10 +640,11 @@ function proyeccion(c, extraSac, extraPrem){
   var hoy=c.hoy+extraSac, pb=c.pb+extraPrem, pm=c.pm+extraPrem;
   var mBase=Math.round(c.PREM.base/100*refVol), m1=Math.round(c.PREM.u1/100*refVol), m2=Math.round(c.PREM.u2/100*refVol);
   var pctBase=refVol>0?pb/refVol*100:0, pctMix=refVol>0?pm/refVol*100:0;
-  var okPrem=pctBase>=c.PREM.base, ok1=pctMix>=c.PREM.u1, ok2=pctMix>=c.PREM.u2;
-  var boost=ok2?c.PREM.e2:(ok1?c.PREM.e1:0);
+  var m3=c.PREM.u3>0?Math.round(c.PREM.u3/100*refVol):0;
+  var okPrem=pctBase>=c.PREM.base, ok1=pctMix>=c.PREM.u1, ok2=pctMix>=c.PREM.u2, ok3=c.PREM.u3>0?pctMix>=c.PREM.u3:false;
+  var boost=ok3?c.PREM.e3:(ok2?c.PREM.e2:(ok1?c.PREM.e1:0));
   var metaCrec=Math.round(c.base*(1+uc/100)); var okCrec=c.base>0&&hoy>0&&hoy>=metaCrec;
-  return { pct: fijo+(okCrec?kc:0)+(okPrem?kp:0)+boost, fijo:fijo, kc:kc, kp:kp, uc:uc, hoy:hoy, pb:pb, pm:pm, mBase:mBase, m1:m1, m2:m2, metaCrec:metaCrec, okCrec:okCrec, okPrem:okPrem, ok1:ok1, ok2:ok2, boost:boost, max:fijo+kc+kp+c.PREM.e2 };
+  return { pct: fijo+(okCrec?kc:0)+(okPrem?kp:0)+boost, fijo:fijo, kc:kc, kp:kp, uc:uc, hoy:hoy, pb:pb, pm:pm, mBase:mBase, m1:m1, m2:m2, m3:m3, metaCrec:metaCrec, okCrec:okCrec, okPrem:okPrem, ok1:ok1, ok2:ok2, ok3:ok3, boost:boost, max:fijo+kc+kp+c.PREM.tope };
 }
 function mesSig(m){ return MES[(m%12)+1] || 'el mes siguiente'; }
 
@@ -662,21 +664,22 @@ function vInicio(m){
   var ult=(y.pedidos||[]).filter(function(p){ return ['enviado','confirmado','fincado','liberado'].indexOf(p.estado)>=0; })[0];
   if(ult) h+='<button class="card" style="text-align:left;cursor:pointer;display:grid;gap:6px;font:inherit;width:100%" id="ultPed"><div class="entre"><span class="eyebrow">Tu pedido en curso</span><span class="badge b-'+ult.estado+'">'+etiquetaEstado(ult)+'</span></div><b class="num" style="font-size:17px">'+esc(ult.folio)+'</b><span class="muted chico">'+textoEstado(ult)+'</span></button>';
   if(ini){
-    var meta=200*c.PER;
-    h+='<div class="card" data-guia="ganando"><h2>Llega a Cobre</h2><p class="muted chico" style="margin:6px 0 10px">Con '+fmt(meta)+' sacos en el '+(c.PER===1?'mes':'trimestre')+' empiezas a ganar descuento en tu Pet Food.</p>'+barra(c.hoy,meta)+'<div class="entre chico"><span>Llevas '+fmt(c.hoy)+'</span><b>Te faltan '+fmt(Math.max(0,meta-c.hoy))+'</b></div></div>';
+    var _sig=c.nx||['COBRE',200]; var meta=(_sig[1]||200)*c.PER;
+    h+='<div class="card" data-guia="ganando"><h2>Llega a '+NIVLAB[_sig[0]]+'</h2><p class="muted chico" style="margin:6px 0 10px">Con '+fmt(meta)+' sacos en el '+(c.PER===1?'mes':'trimestre')+' empiezas a ganar descuento en tu Pet Food.</p>'+barra(c.hoy,meta)+'<div class="entre chico"><span>Llevas '+fmt(c.hoy)+'</span><b>Te faltan '+fmt(Math.max(0,meta-c.hoy))+'</b></div></div>';
   } else {
     h+='<div class="card" data-guia="ganando"><div class="entre"><h2>Lo que vas ganando</h2><span class="big" style="font-size:26px;color:var(--rojo)">'+pct(P.pct)+'</span></div><p class="muted chico" style="margin:4px 0 6px">'+(c.enCurso?'Con lo que llevas facturado en '+MES[c.mesVit]+'. Se paga como nota de crédito en tu primera compra de '+mesSig(c.mesVit)+'.':MES[c.mesVit].replace(/^./,function(x){return x.toUpperCase();})+' apenas comienza: tu avance aparece con tu primera factura del mes.')+'</p>'+
-      metaFila('Descuento fijo de tu nivel', true, '+'+pct(P.fijo), 'Por ser nivel '+NIVLAB[t[0]]+'.', null)+
+      (P.fijo>0?metaFila('Descuento fijo de tu nivel', true, '+'+pct(P.fijo), 'Por ser nivel '+NIVLAB[t[0]]+'.', null):'')+
       (c.base>0 ? metaFila('Crecer '+P.uc+'% vs. '+MES[((c.mesVit+10)%12)+1], P.okCrec, '+'+pct(P.kc), 'Llevas '+fmt(P.hoy)+' de '+fmt(P.metaCrec)+' sacos', [P.hoy,P.metaCrec])
                : metaFila('Crecer vs. el mes pasado', false, 'no aplica', 'No hubo compras el mes pasado para comparar.', null))+
       metaFila('Premium base ('+c.PREM.base+'% de tu promedio)', P.okPrem, '+'+pct(P.kp), 'Llevas '+fmt(P.pb)+' de '+fmt(P.mBase)+' sacos premium o Silver Cat 15', [P.pb,P.mBase])+
       metaFila('Premium+ escalón 1', P.ok1&&!P.ok2, P.ok2?'—':'+'+pct(c.PREM.e1), 'Llevas '+fmt(P.pm)+' de '+fmt(P.m1)+' sacos', [P.pm,P.m1])+
-      metaFila('Premium+ escalón 2', P.ok2, '+'+pct(c.PREM.e2), 'Llevas '+fmt(P.pm)+' de '+fmt(P.m2)+' sacos', [P.pm,P.m2])+
+      metaFila('Premium+ escalón 2', P.ok2&&!P.ok3, P.ok3?'—':'+'+pct(c.PREM.e2), 'Llevas '+fmt(P.pm)+' de '+fmt(P.m2)+' sacos', [P.pm,P.m2])+
+      (c.PREM.u3>0?metaFila('Premium+ escalón 3', P.ok3, '+'+pct(c.PREM.e3), 'Llevas '+fmt(P.pm)+' de '+fmt(P.m3)+' sacos', [P.pm,P.m3]):'')+
       '<div class="mini" style="margin-top:8px">Cuentan Silver Kan Premium (25 y 20 kg) y Silver Cat 15 kg. Los escalones de Premium+ no se suman: cuenta el más alto.</div></div>';
     var mant=t[1]*c.PER;
     h+='<div class="card" data-guia="nivel"><h2>Tu nivel</h2><p class="muted chico" style="margin:6px 0 10px">El nivel se calcula con tu promedio mensual de los últimos 6 meses.</p>'+
       '<div class="entre chico" style="padding:6px 0"><span>Para mantener '+NIVLAB[t[0]]+'</span><b>'+fmt(mant)+' sacos/'+(c.PER===1?'mes':'trimestre')+'</b></div>'+
-      (c.nx?'<div class="entre chico" style="padding:6px 0;border-top:1px solid var(--linea-2)"><span>Para subir a '+NIVLAB[c.nx[0]]+'</span><b>'+fmt(c.nx[1]*c.PER)+' sacos/'+(c.PER===1?'mes':'trimestre')+'</b></div><div class="mini">'+NIVLAB[c.nx[0]]+' paga '+pct(c.nx[2])+' fijo y hasta '+pct(c.nx[2]+c.nx[3]+c.nx[4]+c.PREM.e2)+' con todos los bonos.</div>':'<div class="aviso ok" style="margin-top:6px">Estás en el nivel más alto. ¡Gracias por tu preferencia!</div>')+'</div>';
+      (c.nx?'<div class="entre chico" style="padding:6px 0;border-top:1px solid var(--linea-2)"><span>Para subir a '+NIVLAB[c.nx[0]]+'</span><b>'+fmt(c.nx[1]*c.PER)+' sacos/'+(c.PER===1?'mes':'trimestre')+'</b></div><div class="mini">'+NIVLAB[c.nx[0]]+' paga '+pct(c.nx[2])+' fijo y hasta '+pct(c.nx[2]+c.nx[3]+c.nx[4]+c.PREM.tope)+' con todos los bonos.</div>':'<div class="aviso ok" style="margin-top:6px">Estás en el nivel más alto. ¡Gracias por tu preferencia!</div>')+'</div>';
   }
   h+='<button class="btn full" id="aPedir">'+ico('pedir')+' Hacer un prepedido</button>';
   h+='<div class="pie"><img src="img/logo-19h.png" alt="Los 19 Hermanos">Datos al '+esc(c.M.updatedStr||'último reporte')+' · El avance cambia cuando se factura cada pedido.</div>';
@@ -743,6 +746,7 @@ function vPedir(m){
     if(!B.okCrec && c.base>0) falta.push(fmt(B.metaCrec-B.hoy)+' sacos para el bono de crecimiento (+'+pct(B.kc)+')');
     if(!B.okPrem) falta.push(fmt(B.mBase-B.pb)+' sacos premium para el premium base (+'+pct(B.kp)+')');
     else if(!B.ok2) falta.push(fmt((B.ok1?B.m2:B.m1)-B.pm)+' sacos premium para Premium+ '+(B.ok1?pct(c.PREM.e2):pct(c.PREM.e1)));
+    else if(c.PREM.u3>0&&!B.ok3) falta.push(fmt(B.m3-B.pm)+' sacos premium para Premium+ '+pct(c.PREM.e3));
     s.innerHTML='<div class="simu"><span class="eyebrow">Si se factura en '+MES[c.mesVit]+', tu descuento para '+mesSig(c.mesVit)+'</span>'+
       '<div class="flecha">'+(B.pct!==A.pct?'<s>'+pct(A.pct)+'</s><span aria-hidden="true">→</span>':'')+'<b>'+pct(B.pct)+'</b></div>'+
       (gana.length?'<div class="aviso ok" style="margin-bottom:8px">Desbloqueas: '+gana.join(' · ')+'</div>':'')+
@@ -962,7 +966,7 @@ setInterval(function(){ if(!document.hidden && ESTADO.yo && ESTADO.yo.estado==='
 var ESTADOS_GUIA='<div class="estados"><div><i style="background:#9C9084"></i><b>Por confirmar</b>Tu vendedor te llamará</div><div><i style="background:#1F4E8C"></i><b>Confirmado</b>Ya lo revisó contigo</div><div><i style="background:#A35F00"></i><b>Registrado</b>Tiene remisión, se programa la carga</div><div><i style="background:#DE0A14"></i><b>En camino</b>Salió de planta (o ya está cargado)</div><div><i style="background:#1D7A45"></i><b>Facturado</b>Ya suma a tu avance y descuentos</div></div>';
 var PASOS_GUIA=[
   { v:'inicio', centro:true, logo:true, t:'¡Bienvenido a tu app!', x:'En un minuto te enseñamos a ver tus descuentos, hacer tus prepedidos y seguirlos hasta que se facturan.' },
-  { v:'inicio', sel:'.nivel', t:'Tu nivel y tu descuento', x:'Aquí ves tu nivel (Cobre, Plata, Oro…), cuántos sacos compras en promedio y el descuento que vas ganando para el próximo mes.' },
+  { v:'inicio', sel:'.nivel', t:'Tu nivel y tu descuento', x:'Aquí ves tu nivel (Inicial, Plata, Oro…), cuántos sacos compras en promedio y el descuento que vas ganando para el próximo mes.' },
   { v:'inicio', sel:'[data-guia="ganando"]', t:'Lo que vas ganando', x:'Cada renglón es un bono. La barra te dice cuántos sacos te faltan. Cuando aparece <b>✓</b> en verde, ese bono ya es tuyo.' },
   { v:'inicio', sel:'[data-guia="nivel"]', t:'Mantén o sube de nivel', x:'Te decimos cuántos sacos necesitas para conservar tu nivel y cuántos para subir al siguiente, que paga más descuento.' },
   { v:'inicio', sel:'#aPedir', t:'Haz un prepedido', x:'Desde este botón o desde la pestaña <b>Pedir</b> armas tu pedido en segundos, sin llamadas ni mensajes.' },
