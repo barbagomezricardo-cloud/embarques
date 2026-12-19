@@ -1,6 +1,6 @@
 # Escalera de precios 2027 — cómo activarla (y cómo regresar)
 
-Rama: `escalera-2027` · Respaldo del código actual: etiqueta `respaldo-esquema-2026`.
+Rama: `escalera-2027` · Respaldo del código actual: rama `respaldo-esquema-2026` (igual a `main` del 19-dic-2026).
 Mientras esta rama no se una a `main`, **nada cambia** en las apps que usa la gente.
 
 ## Qué trae
@@ -20,7 +20,7 @@ Mientras esta rama no se una a `main`, **nada cambia** en las apps que usa la ge
 
 ## Para regresar
 - **Solo la configuración:** ⚙ Configuración → Niveles → «↩ Volver al esquema 2026». Se puede volver a aplicar 2027 desde el mismo lugar.
-- **Todo (código):** primero «Volver al esquema 2026» y después, en GitHub, revertir el merge (o restaurar la etiqueta `respaldo-esquema-2026`).
+- **Todo (código):** primero «Volver al esquema 2026» y después, en GitHub, revertir el merge (o restaurar la rama `respaldo-esquema-2026`).
 
 ## Pendientes de decisión
 - Descuentos especiales autorizados (p. ej. clientes de Taz con vigencia a 2027-12-31) y el descuento de arranque a clientes nuevos siguen funcionando igual; definir si se mantienen con el esquema nuevo.
