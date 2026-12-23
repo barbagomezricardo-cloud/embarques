@@ -252,6 +252,7 @@ function servClass(n){const t=servicioCliente(n);return t==='CHALAN'?'serv-card-
     <button data-v="arrastre" onclick="setView('arrastre')">⚠️ Arrastres y pendientes <span id="arrCount" class="pill p-warn" style="margin-left:4px"></span></button>
     <button data-v="flota" onclick="setView('flota')">🚚 Flota y mantenimiento <span id="flotaCount" class="pill p-late" style="margin-left:4px"></span></button>
     <button data-v="proyeccion" onclick="setView('proyeccion')">🏭 Proyección</button>
+    <button data-v="capacidad" onclick="setView('capacidad')">⏱️ Capacidad y tiempo extra</button>
     <button data-v="traza" onclick="setView('traza')">🧾 Trazabilidad <span id="trzCount" class="pill p-late" style="margin-left:4px;display:none"></span></button>
     <button data-v="bascula" data-basc onclick="setView('bascula')">⚖️ Báscula <span id="bsCount" class="pill p-late" style="margin-left:4px;display:none"></span></button>
     <button data-v="cuadre" data-basc onclick="setView('cuadre')">🧮 Cuadre <span id="cqCount" class="pill p-late" style="margin-left:4px;display:none"></span></button>
@@ -334,6 +335,11 @@ function servClass(n){const t=servicioCliente(n);return t==='CHALAN'?'serv-card-
   </div>
 
   <!-- PROYECCIÓN VIEW (pace de venta, stock y a fabricar por familia — publicado desde ventas.html) -->
+  <!-- CAPACIDAD Y TIEMPO EXTRA (capacidad-19h.js): plan del día vs horario, capacidad real del andén y causas del tiempo extra -->
+  <div class="view" id="v-capacidad">
+    <div class="legend"><span class="muted">Calcula con los tiempos <b>reales</b> que registran Cargadores si la programación del día cabe en el horario normal o cuánto tiempo extra hace falta y por qué. «📄 Justificación» arma la hoja con la evidencia para imprimir o mandar en PDF.</span></div>
+    <div id="capBox"></div>
+  </div>
   <div class="view" id="v-proyeccion">
     <div class="legend"><span class="muted">La venta real (sin promoción/bonificación) la publica el programa de ventas. <b>Stock mínimo</b> e <b>Inventario real</b> se editan aquí abajo, por familia — el cambio se sincroniza solo con ventas.html, lo puede ajustar quien lo tenga a mano.</span></div>
     <div class="kpis" id="proyKpis"></div>
@@ -2013,7 +2019,7 @@ function fill(id,arr){ const el=document.getElementById(id); if(!el)return; cons
 function dl(id,arr){ const el=document.getElementById(id); if(el) el.innerHTML=arr.map(v=>`<option value="${v}">`).join(''); }
 
 /* ================= VISTAS ================= */
-function setView(v){ if(v==='audit'&&!isMaster)return; if(v==='conc'&&!isMaster)return; if(v==='sol'&&!isMaster)return; if(isBasc&&!BASC_VIEWS.includes(v))return; curView=v; document.body.dataset.view=v; document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.v===v)); document.querySelectorAll('.view').forEach(el=>el.classList.remove('show')); document.getElementById('v-'+v).classList.add('show'); if(v==='audit')renderAudit(); if(v==='flota')renderFlota(); if(v==='proyeccion')renderProyeccion(); if(v==='traza')renderTraza(); if(v==='bascula')renderBascula(); if(v==='cuadre')renderCuadre(); if(v==='cierre')renderCierre(); if(v==='devol')renderDevol(); if(v==='conc')concRender(); if(v==='sol')renderSol(); if(v==='fletes'&&window.CliStaff)CliStaff.mountFletes('cliFletesMount'); }
+function setView(v){ if(v==='audit'&&!isMaster)return; if(v==='conc'&&!isMaster)return; if(v==='sol'&&!isMaster)return; if(isBasc&&!BASC_VIEWS.includes(v))return; curView=v; document.body.dataset.view=v; document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.v===v)); document.querySelectorAll('.view').forEach(el=>el.classList.remove('show')); document.getElementById('v-'+v).classList.add('show'); if(v==='audit')renderAudit(); if(v==='flota')renderFlota(); if(v==='proyeccion')renderProyeccion(); if(v==='capacidad'&&window.renderCapacidad)renderCapacidad(); if(v==='traza')renderTraza(); if(v==='bascula')renderBascula(); if(v==='cuadre')renderCuadre(); if(v==='cierre')renderCierre(); if(v==='devol')renderDevol(); if(v==='conc')concRender(); if(v==='sol')renderSol(); if(v==='fletes'&&window.CliStaff)CliStaff.mountFletes('cliFletesMount'); }
 
 /* ================================================================
    ================= FLOTA / MANTENIMIENTO ========================
@@ -4430,6 +4436,7 @@ function addMotivo(){
 </script>
 
 <!-- App Clientes: panel de prepedidos, registros, mensajes y fletes (ver clientes/LEEME.md) -->
+<script src="capacidad-19h.js?v=20261223"></script>
 <script src="clientes/config.js"></script>
 <script src="clientes/cli-staff.js?v=20261121" data-modo="programador" defer></script>
 </body>
