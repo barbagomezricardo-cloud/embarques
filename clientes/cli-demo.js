@@ -8,7 +8,7 @@
    ================================================================ */
 (function (W) {
   'use strict';
-  var KEY = 'cliDemoDB_v1';
+  var KEY = 'cliDemoDB_v2';
   function load() { try { var s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {} return null; }
   function save(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
@@ -38,8 +38,11 @@
       { n: 'FORRAJERA EL MEZQUITE (DEMO)', avg: 180, mix: 2.1, mixp: 2.1, desc: 0, crecio: false, premOk: false, boost: 0, evalSac: 170, antSac: 190, premEval: 3, vitSac: 60, baseCrec: 170, vitPB: 2, vitPM: 2, ult: m, tot: 1700,
         pm: { 'KAN KAN 25KG': pm(120, 110, 40), 'PET FOOD 20 KG (R)': pm(60, 60, 20) } }
     ];
+    var iso = function (n) { var x = new Date(t + n * 864e5); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+    var emb = function (id, n, h, tipo, cli, kg) { return { id: id, pedido: id, cliente: cli, tipo: tipo, fechaProg: iso(n), horaProg: h, peso: kg, anden: '1' }; };
     var tree = {
       licencia: { activa: true },
+      embarques: { D101: emb('D101', 1, '08:00', 'TORTON', 'CLIENTE A (DEMO)', '15000'), D102: emb('D102', 1, '10:30', 'TRAILER 30 TON', 'CLIENTE B (DEMO)', '30000'), D103: emb('D103', 1, '13:00', 'ISUZU', 'FORRAJERA EL MEZQUITE (DEMO)', '4000'), D104: emb('D104', 2, '09:00', 'TORTON', 'CLIENTE C (DEMO)', '14000') },
       skan: {
         _index: { vendors: ['VENDEDORDEMO'], updatedStr: 'demostración' },
         VENDEDORDEMO: { v: 'VENDEDOR DEMO', mesEval: mPrev, mesAnt: mPrev2, mesCurso: m, mesVitrina: m, vitLabel: '', evalPeriod: 'MES', evalLabel: '', lastMonth: m,
@@ -88,7 +91,7 @@
       if (modo === 'cliente') { if (!auth || !auth.uid) throw { status: 401, error: 'Inicia sesión de nuevo.', code: 'sin_sesion' }; return core.cliente({ uid: auth.uid, tel: auth.tel }, accion, datos); }
       if (modo === 'login') return core.staffLogin(datos.usuario, datos.pin).then(function (ses) { return { token: b64(ses), yo: ses }; });
       if (modo === 'loginProg') return core.progLogin(datos.pwd).then(function (ses) { return { token: b64(ses), yo: ses }; });
-      if (modo === 'staff') { var ses = unb64(auth && auth.sesion); if (!ses) throw { status: 401, error: 'Tu sesión terminó.', code: 'sin_sesion' }; return core.staff(ses, accion, datos); }
+      if (modo === 'staff') { var ses = unb64(auth && auth.sesion); if (!ses) throw { status: 401, error: 'Tu sesión terminó.', code: 'sin_sesion' }; return core.staff(ses, accion, datos).then(function (r) { return accion === 'citaValidar' && r.cita ? Promise.resolve(core.onEmbarque(null, db.get('embarques/' + r.cita.emb), r.cita.emb)).then(function () { return r; }) : r; }); }
       if (modo === 'erp') return core.erp(accion, datos);
       if (modo === 'maestro') { if (accion === 'estado') return { reglasCerradas: true, licenciaClientes: true, licenciaPersonal: true }; return core.maestro(accion, datos); }
       throw { status: 400, error: 'Solicitud no válida' };

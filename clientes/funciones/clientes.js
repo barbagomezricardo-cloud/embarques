@@ -18,6 +18,8 @@
    · cliEmbarque → escucha /embarques: cuando Cargadores finaliza una
                    unidad cuyo pedido coincide con un prepedido fincado,
                    lo marca "liberado" con lotes y hora, y avisa al cliente.
+                   También mantiene la agenda de cargas: si Embarques mueve o
+                   cancela una unidad, avisa al vendedor y a Ventas.
 
    Secreto requerido (una sola vez, en Cloud Shell):
        firebase functions:secrets:set CLI_MAESTRO
@@ -49,7 +51,8 @@ const dbAdapter = {
   get: (p) => rtdb.ref(p).get().then((s) => s.val()),
   set: (p, v) => rtdb.ref(p).set(v === undefined ? null : v),
   update: (p, o) => rtdb.ref(p).update(o),
-  remove: (p) => rtdb.ref(p).remove()
+  remove: (p) => rtdb.ref(p).remove(),
+  desde: (p, campo, v) => rtdb.ref(p).orderByChild(campo).startAt(v).get().then((s) => s.val())   // solo los embarques de hoy en adelante
 };
 
 function hashPin(pin, salt) {
@@ -197,6 +200,6 @@ exports.cliEmbarque = onValueWritten(
     const antes = event.data.before.exists() ? event.data.before.val() : null;
     const despues = event.data.after.exists() ? event.data.after.val() : null;
     if (despues && !despues.id) despues.id = event.params.id;
-    try { await core.onEmbarque(antes, despues); } catch (e) { console.error('cliEmbarque', e); }
+    try { await core.onEmbarque(antes, despues, event.params.id); } catch (e) { console.error('cliEmbarque', e); }
   }
 );

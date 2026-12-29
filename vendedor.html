@@ -217,6 +217,10 @@ let PROSPECTS=[], VENTAS=null, ALERTAS=null; let VIEW='clientes'; let CARDOPEN=f
 function mapsUrl(la,lo,q){var ap=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent||'');if(la&&lo)return ap?('https://maps.apple.com/?ll='+la+','+lo+'&q='+encodeURIComponent(q||'ubicaci\u00F3n')):('https://www.google.com/maps/search/?api=1&query='+la+','+lo);return ap?('https://maps.apple.com/?q='+encodeURIComponent(q||'')):('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q||''));}
 function setView(v){CARDOPEN=false;OBSEDIT=-1;VIEW=v;if(v==='prosp')renderProspectos('');else if(v==='ventas')renderVentas();else if(v==='alertas'){renderAlertas();fetchEntregasPendientes();}else if(v==='monitoreo')abrirMonitoreo();else renderList('');}
 function vtBtn(v,lbl){return '<button onclick="setView(\''+v+'\')" style="flex:1;padding:9px 4px;border:none;border-radius:10px;font-weight:800;cursor:pointer;font-size:12.5px;background:'+(VIEW===v?'var(--gold)':'var(--mid)')+';color:'+(VIEW===v?'var(--ktFFFFFF)':'var(--kt5A4E42)')+'">'+lbl+'</button>';}
+/* Levantar un prepedido al cliente (panel «Clientes», clientes/cli-staff.js): sale autorizado por el vendedor y pasa a Ventas */
+function levantarPrepedido(n){ if(window.CliStaff&&CliStaff.nuevo) CliStaff.nuevo(n||''); else alert('Todavía está cargando. Intenta de nuevo en unos segundos.'); }
+function btnPrepedido(n){ var b='border:0;border-radius:12px;padding:13px 14px;font-size:15px;font-weight:800;cursor:pointer;', a=String(n||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+  return '<div style="display:flex;gap:8px;margin-bottom:10px"><button onclick="levantarPrepedido(\''+a+'\')" style="flex:1;background:#DE0A14;color:#fff;'+b+'">📝 Levantar prepedido'+(n?' a este cliente':'')+'</button>'+(n?'':'<button onclick="window.CliStaff&&CliStaff.abrir(\'agenda\')" style="background:var(--kbFFFFFF);color:var(--kt281E12);box-shadow:inset 0 0 0 1px var(--kdEADFD3);'+b+'">📅 Agenda</button>')+'</div>'; }
 function viewTabs(){return '<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">'+vtBtn('clientes','\uD83D\uDC65 Clientes')+vtBtn('ventas','\uD83D\uDCC8 Ventas')+vtBtn('alertas','\uD83D\uDD14 Alertas')+vtBtn('prosp','\uD83D\uDCCD Prospectos'+(PROSPECTS.length?(' ('+PROSPECTS.length+')'):''))+(esAdminApp()?vtBtn('monitoreo','\uD83D\uDD0E Monitoreo'):'')+'</div>';}
 // Acceso especial: la pestaña Monitoreo solo existe para la cuenta de ADMINISTRACIÓN.
 // El resto de los vendedores sigue viendo únicamente su propia cartera.
@@ -452,6 +456,7 @@ function renderList(q){
   const estCnt={}; Object.values(CLIENTS).forEach(c=>{const e=c.estado||'(sin estado)';estCnt[e]=(estCnt[e]||0)+1;});
   const estKeys=Object.keys(estCnt).filter(e=>e!=='(sin estado)').sort();
   let h=syncBar()+viewTabs();
+  h+=btnPrepedido('');
   h+='<input class="search" id="q" placeholder="Buscar cliente..." value="'+CLISTQ.replace(/"/g,'')+'" oninput="onListInput(this.value)">';
   if(estKeys.length){
 h+='<select onchange="setClistEst(this.value)" style="width:100%;background:var(--mid);border:1px solid var(--kdEADFD3);border-radius:10px;padding:11px 12px;color:var(--kt281E12);font-size:15px;margin-bottom:8px"><option value="">📍 Todos los estados ('+Object.keys(CLIENTS).length+')</option>'+estKeys.map(function(e){return '<option value="'+e.replace(/"/g,'')+'"'+(CLISTEST===e?' selected':'')+'>'+e+' — '+estCnt[e]+'</option>';}).join('')+(estCnt['(sin estado)']?('<option value="(sin estado)"'+(CLISTEST==='(sin estado)'?' selected':'')+'>Sin estado — '+estCnt['(sin estado)']+'</option>'):'')+'</select>';
@@ -1636,7 +1641,7 @@ function showCard(name){
     need+='<div class="row"><span class="t">Mantener '+nivLab(t[0])+'</span><span class="v">'+fmt(maintainQ)+' sacos<br>en el '+PW+'</span></div>';
     if(nx)need+='<div class="row"><span class="t">Subir a '+nivLab(nx[0])+'</span><span class="v">'+fmt(nextQ)+' sacos<br>en el '+PW+'</span></div>';
   }
-  app.innerHTML='<button class="back" onclick="volverLista()">‹ Volver a la lista</button>'+syncBar()+
+  app.innerHTML='<button class="back" onclick="volverLista()">‹ Volver a la lista</button>'+syncBar()+btnPrepedido(c.nombre)+
    '<div class="card"><div class="top" style="background:'+NIVBG[t[0]]+'"><h2>'+c.nombre+'</h2>'+(c.vend?'<div class="vend">Vendedor: '+c.vend+'</div>':'')+'<div class="badge">Nivel '+nivLab(t[0])+'</div></div>'+
    '<div class="kpis"><div class="kpi"><div class="n">'+fmt(c.avg)+'</div><div class="l">sacos/mes</div></div>'+
    '<div class="kpi"><div class="n">'+c.mix.toFixed(1)+'%</div><div class="l">Premium '+((c.premOk!=null?c.premOk:c.mix>=PREM.base)?'✓':'(falta '+PREM.base+'%)')+'</div></div>'+
@@ -2204,5 +2209,5 @@ if('serviceWorker' in navigator){ window.addEventListener('load', function(){ na
 
 <!-- App Clientes: panel de prepedidos, registros, mensajes y fletes (ver clientes/LEEME.md) -->
 <script src="clientes/config.js"></script>
-<script src="clientes/cli-staff.js?v=20261121" defer></script>
+<script src="clientes/cli-staff.js?v=20261229" defer></script>
 </body></html>
