@@ -126,6 +126,7 @@
     function getConfig() { return g('config').then(function (c) { return Object.assign({ mostrarPrecios: false, ivaPet: 16, ivaPec: 0, waAdmin: '', avisoGeneral: '' }, c || {}); }); }
 
     function notificar(uid, titulo, cuerpo, datos) {
+      if (!uid) return Promise.resolve();   // pedido levantado por el vendedor a un cliente sin app
       var id = newId();
       var n = { ts: now(), titulo: titulo, cuerpo: cuerpo, datos: datos || null, leida: false };
       return s('notifs/' + uid + '/' + id, n).then(function () {
@@ -239,6 +240,7 @@
       var multi = {};
       Object.keys(upd).forEach(function (k) { multi['pedidos/' + p.id + '/' + k] = upd[k]; });
       multi['ix/abiertos/' + p.id] = ABIERTOS[estado] ? estado : null;
+      if (p.cita && ['confirmado', 'fincado'].indexOf(estado) < 0) fechasCita(p.cita).forEach(function (f) { multi['agenda/dias/' + f + '/p_' + p.id] = null; });   // ya salió o se canceló: deja libre el horario tentativo
       return Promise.resolve(db.update('cli', multi)).then(function () {
         var np = Object.assign({}, p, upd);
         return erpSync(np, quien).catch(function () {}).then(function () { return np; });
@@ -261,7 +263,8 @@
         lineas: (p.items || []).map(function (it) { return { default_code: it.code, nombre: it.nombre, cantidad: num(it.piezas), uom: 'SACO', kg: num(it.kg), precio_unit: it.precio != null ? num(it.precio) : null, precio_con_iva: it.conIva != null ? num(it.conIva) : null, con_factura: typeof it.conFactura === 'boolean' ? it.conFactura : null }; }),
         requiere_factura: p.reqFactura || resumenFactura(p.items),
         totales: p.totales || null, toneladas: p.ton != null ? p.ton : tonItems(p.items), nota: [p.nota, p.notaVendedor].filter(Boolean).join(' · '),
-        creado: p.creado, confirmado: p.confirmadoTs || null };
+        creado: p.creado, confirmado: p.confirmadoTs || null, origen: p.origen || 'cliente', levantado_por: p.levantadoPor || '',
+        cita: p.cita ? { fecha: p.cita.fecha, hora: p.cita.hora, tipo: p.cita.tipo || '', estado: p.cita.estado } : null };
     }
     function erpSync(p, quien) {
       var est = ERP_EST[p.estado]; if (!est) return Promise.resolve();
@@ -272,6 +275,7 @@
           if (!x) return;
           var mm = {}; mm['erp/salida/' + p.id + '/estado'] = est; mm['erp/salida/' + p.id + '/actualizado'] = t;
           mm['erp/salida/' + p.id + '/hist'] = (x.hist || []).concat([{ e: est, ts: t, por: quien || '' }]);
+          mm['erp/salida/' + p.id + '/orden'] = erpOrden(p);   // Ventas pudo ajustar sacos u horario
           if (p.remision) mm['erp/salida/' + p.id + '/ref'] = p.remision;
           if (p.factura) mm['erp/salida/' + p.id + '/factura'] = p.factura;
           if (est !== 'por_capturar') mm['erp/pendientes/' + p.id] = null;
@@ -335,7 +339,7 @@
     function mensajeEstado(p) {
       var folio = p.folio || p.id;
       switch (p.estado) {
-        case 'confirmado': return { t: 'Pedido ' + folio + ' confirmado', c: 'Tu vendedor confirmó tu pedido. Ventas lo está registrando.' };
+        case 'confirmado': return p.origen === 'vendedor' ? { t: 'Pedido ' + folio + ' levantado por tu vendedor', c: 'Tu vendedor levantó tu pedido. Ventas lo está registrando.' } : { t: 'Pedido ' + folio + ' confirmado', c: 'Tu vendedor confirmó tu pedido. Ventas lo está registrando.' };
         case 'fincado': return { t: 'Pedido ' + folio + ' registrado', c: 'Quedó registrado con la remisión ' + (p.remision || '') + ' y pasa a programación de carga.' };
         case 'liberado': return { t: p.modalidad === 'recoge' ? 'Tu pedido ' + folio + ' está cargado' : 'Tu pedido ' + folio + ' va en camino', c: 'Salió a las ' + ((p.liberacion && p.liberacion.hora) || '') + '. Está en proceso de facturación; al facturarse se suma a tu avance del mes.' };
         case 'facturado': return { t: 'Pedido ' + folio + ' facturado', c: 'Ya se sumó a tu avance del mes y cuenta para tus descuentos.' };
@@ -363,6 +367,8 @@
         liberacion: p.liberacion ? { ts: p.liberacion.ts, fecha: p.liberacion.fecha, hora: p.liberacion.hora, lotes: p.liberacion.lotes || [], unidad: p.liberacion.unidad || '', ton: p.liberacion.ton || 0 } : null,
         hist: (p.hist || []).map(function (h) { return { e: h.e, ts: h.ts }; }) };
       if (mostrarPrecios && p.totales) o.totales = p.totales;
+      if (p.origen === 'vendedor') o.origen = 'vendedor';
+      if (p.cita && p.cita.estado === 'validada') o.cita = { fecha: p.cita.fecha, hora: p.cita.hora, tipo: p.cita.tipo || '' };   // el cliente solo ve el horario ya validado por Embarques
       return o;
     }
     function pedidosDeUid(uid) {
@@ -492,9 +498,43 @@
       if (b.token && typeof b.token === 'string' && b.token.length < 400) m['usuarios/' + uid + '/tokens/' + keyp(b.token).slice(-24)] = { t: b.token, ts: t, p: clip(b.plataforma, 20) };
       return Promise.resolve(db.update('cli', m)).then(function () { return { ok: true }; });
     }
+    /* renglones, entrega y totales de un prepedido: igual si lo captura el cliente o su vendedor */
+    function armar(pr, b) {
+      var items = Array.isArray(b.items) ? b.items : [];
+      var porCode = {}; pr.productos.forEach(function (p) { porCode[p.code] = p; });
+      var limpio = []; var vistos = {};
+      items.forEach(function (it) {
+        var p = porCode[it && it.code]; var q = Math.floor(num(it && it.piezas));
+        if (!p || q <= 0 || vistos[p.code]) return;
+        if (p.agotado) throw err('agotado', p.nombre + ' ya no está disponible por ahora. Quítalo de tu prepedido.');
+        if (q > 3000) throw err('datos', 'Cantidad demasiado grande para ' + p.nombre + '. Para pedidos mayores llama a tu vendedor.');
+        vistos[p.code] = 1; var ln = { code: p.code, nombre: p.nombre, kg: p.kg, piezas: q, petfood: p.petfood, premium: p.premium };
+        if (typeof it.conFactura === 'boolean') ln.conFactura = it.conFactura;   // el cliente marca qué productos llevan factura
+        limpio.push(ln);
+      });
+      if (!limpio.length) throw err('datos', 'Agrega al menos un producto.');
+      if (limpio.length > 25) throw err('datos', 'Demasiados renglones.');
+      var modalidad = b.modalidad === 'entrega' ? 'entrega' : 'recoge';
+      var escId = modalidad === 'recoge' ? 'recoge' : clip(b.escenario, 40);
+      var entregaLabel = modalidad === 'recoge' ? 'Recoge en planta' : 'Entrega en su negocio';
+      var totales = null;
+      if (pr.mostrar) {
+        var sub = 0, tot = 0, okEsc = true;
+        limpio.forEach(function (it) {
+          var e = (porCode[it.code].escenarios || []).filter(function (x) { return x.id === escId; })[0] || (modalidad === 'recoge' ? porCode[it.code].escenarios[0] : null);
+          if (!e) { okEsc = false; return; }
+          it.precio = e.precio; it.conIva = e.conIva; sub += e.precio * it.piezas; tot += e.conIva * it.piezas;
+          if (modalidad === 'entrega') entregaLabel = e.label;
+        });
+        if (okEsc) totales = { subtotal: r2(sub), total: r2(tot), iva: r2(tot - sub), escenario: escId };
+        else limpio.forEach(function (it) { delete it.precio; delete it.conIva; });
+      } else if (modalidad === 'entrega') {
+        var ent = (pr.entregas || []).filter(function (x) { return x.id === escId; })[0]; if (ent) entregaLabel = 'Entrega · ' + ent.label;
+      }
+      return { items: limpio, modalidad: modalidad, entregaLabel: entregaLabel, totales: totales };
+    }
     function accPrepedido(uid, us, b) {
       exigeActivo(us);
-      var items = Array.isArray(b.items) ? b.items : [];
       return rateLimit(uid, 'pedido', 15).then(function () {
         return Promise.all([g('clientes/' + us.clienteKey), getConfig(), pedidosDeUid(uid), filaCliente(us.vk, us.skanName)]);
       }).then(function (a) {
@@ -502,36 +542,7 @@
         var abiertos = previos.filter(function (p) { return p.estado === 'enviado'; }).length;
         if (abiertos >= 5) throw err('limite', 'Tienes 5 prepedidos esperando confirmación. Espera a que tu vendedor los confirme.');
         return preciosCliente(cc, cfg).then(function (pr) {
-          var porCode = {}; pr.productos.forEach(function (p) { porCode[p.code] = p; });
-          var limpio = []; var vistos = {};
-          items.forEach(function (it) {
-            var p = porCode[it && it.code]; var q = Math.floor(num(it && it.piezas));
-            if (!p || q <= 0 || vistos[p.code]) return;
-            if (p.agotado) throw err('agotado', p.nombre + ' ya no está disponible por ahora. Quítalo de tu prepedido.');
-            if (q > 3000) throw err('datos', 'Cantidad demasiado grande para ' + p.nombre + '. Para pedidos mayores llama a tu vendedor.');
-            vistos[p.code] = 1; var ln = { code: p.code, nombre: p.nombre, kg: p.kg, piezas: q, petfood: p.petfood, premium: p.premium };
-            if (typeof it.conFactura === 'boolean') ln.conFactura = it.conFactura;   // el cliente marca qué productos llevan factura
-            limpio.push(ln);
-          });
-          if (!limpio.length) throw err('datos', 'Agrega al menos un producto.');
-          if (limpio.length > 25) throw err('datos', 'Demasiados renglones.');
-          var modalidad = b.modalidad === 'entrega' ? 'entrega' : 'recoge';
-          var escId = modalidad === 'recoge' ? 'recoge' : clip(b.escenario, 40);
-          var entregaLabel = modalidad === 'recoge' ? 'Recoge en planta' : 'Entrega en su negocio';
-          var totales = null;
-          if (pr.mostrar) {
-            var sub = 0, tot = 0, okEsc = true;
-            limpio.forEach(function (it) {
-              var e = (porCode[it.code].escenarios || []).filter(function (x) { return x.id === escId; })[0] || (modalidad === 'recoge' ? porCode[it.code].escenarios[0] : null);
-              if (!e) { okEsc = false; return; }
-              it.precio = e.precio; it.conIva = e.conIva; sub += e.precio * it.piezas; tot += e.conIva * it.piezas;
-              if (modalidad === 'entrega') entregaLabel = e.label;
-            });
-            if (okEsc) totales = { subtotal: r2(sub), total: r2(tot), iva: r2(tot - sub), escenario: escId };
-            else limpio.forEach(function (it) { delete it.precio; delete it.conIva; });
-          } else if (modalidad === 'entrega') {
-            var ent = (pr.entregas || []).filter(function (x) { return x.id === escId; })[0]; if (ent) entregaLabel = 'Entrega · ' + ent.label;
-          }
+          var A = armar(pr, b), limpio = A.items, modalidad = A.modalidad, entregaLabel = A.entregaLabel, totales = A.totales;
           return folioNuevo().then(function (folio) {
             var t = now(), id = newId(), d = mxDate(t);
             var ped = { id: id, folio: folio, uid: uid, clienteKey: us.clienteKey, skanName: us.skanName, razonSocial: us.razonSocial, numCliente: us.numCliente || '', contacto: us.nombre, tel: us.tel, telContacto: us.telContacto || '',
@@ -668,6 +679,14 @@
           case 'confirmar': puede('vendedor', 'admin', 'gerencia'); return stConfirmar(S, body);
           case 'rechazar': puede('vendedor', 'admin', 'gerencia'); return stRechazar(S, body);
           case 'fincar': puede('admin', 'gerencia'); return stFincar(S, body);
+          // Prepedido levantado por el vendedor + agenda de cargas
+          case 'nuevoDatos': puede('vendedor', 'admin', 'gerencia'); return stNuevoDatos(S);
+          case 'nuevoCliente': puede('vendedor', 'admin', 'gerencia'); return stNuevoCliente(S, body);
+          case 'crearPrepedido': puede('vendedor', 'admin', 'gerencia'); return stCrearPrepedido(S, body);
+          case 'agenda': return stAgenda(S, body);
+          case 'citaMover': puede('vendedor', 'admin', 'gerencia'); return stCitaMover(S, body);
+          case 'citaValidar': puede('programacion', 'progmaster', 'gerencia'); return stCitaValidar(S, body);   // la última palabra es de Embarques
+          case 'avisosLeidos': return s('avisosLeido/' + keyp(S.u), now()).then(function () { return { ok: true }; });
           case 'editarRemision': puede('admin', 'gerencia'); return stEditarRemision(S, body);
           case 'liberarManual': puede('admin', 'gerencia', 'programacion', 'progmaster'); return stLiberarManual(S, body);
           case 'facturado': puede('admin', 'gerencia'); return stFacturado(S, body);
@@ -728,12 +747,12 @@
           return Promise.all(ids.map(function (id) { return g('pedidos/' + id); }));
         });
       }
-      return Promise.all([cargar, g('ix/pendientes'), S.rol === 'gerencia' ? g('ix/msgSinLeer') : Promise.resolve(null), getConfig()]).then(function (a) {
+      return Promise.all([cargar, g('ix/pendientes'), S.rol === 'gerencia' ? g('ix/msgSinLeer') : Promise.resolve(null), getConfig(), avisosDe(S)]).then(function (a) {
         var peds = a[0].filter(Boolean).sort(function (x, y) { return y.creado - x.creado; });
         var pend = a[1] || {};
-        var cont = { enviado: 0, confirmado: 0, fincado: 0, liberado: 0 };
-        peds.forEach(function (p) { if (cont[p.estado] != null) cont[p.estado]++; });
-        return { yo: S, roles: ROLES, pedidos: peds.map(function (p) { var x = Object.assign({}, p); delete x.snap; return x; }), cont: cont, pendientesRegistro: S.rol === 'gerencia' ? Object.keys(pend).length : 0, mensajesSinLeer: Object.keys(a[2] || {}).length, waAdmin: a[3].waAdmin || '', ts: now() };
+        var cont = { enviado: 0, confirmado: 0, fincado: 0, liberado: 0, citas: 0, sinCita: 0 };
+        peds.forEach(function (p) { if (cont[p.estado] != null) cont[p.estado]++; if (p.estado === 'fincado') { if (!p.cita) cont.sinCita++; else if (porValidar(p)) cont.citas++; } });
+        return { yo: S, roles: ROLES, pedidos: peds.map(function (p) { var x = Object.assign({}, p); delete x.snap; return x; }), cont: cont, pendientesRegistro: S.rol === 'gerencia' ? Object.keys(pend).length : 0, mensajesSinLeer: Object.keys(a[2] || {}).length, waAdmin: a[3].waAdmin || '', avisos: a[4].lista, avisosNuevos: a[4].nuevos, ts: now() };
       });
     }
     function cargaPedido(S, id) {
@@ -745,44 +764,341 @@
         if (p.estado !== 'enviado') throw err('estado', 'Este pedido ya no está por confirmar (' + p.estado + ').');
         if (p.vk && S.rol !== 'vendedor') throw err('permiso', 'Este prepedido lo confirma su vendedor (' + (p.vendedorNombre || p.vk) + '), que es quien llama al cliente.', 403);
         var extra = { confirmadoPor: S.nombre, confirmadoTs: now() };
-        if (Array.isArray(b.items)) { // el vendedor ajusta cantidades acordadas por teléfono
-          var porCode = {}; p.items.forEach(function (it) { porCode[it.code] = it; });
-          var nuevos = []; var cambio = false, cambioF = false;
-          b.items.forEach(function (it) { var o = porCode[it.code]; var q = Math.floor(num(it.piezas)); if (!o) return; if (q !== o.piezas) cambio = true; var x = Object.assign({}, o, { piezas: q }); if (typeof it.conFactura === 'boolean' && it.conFactura !== o.conFactura) { x.conFactura = it.conFactura; cambioF = true; } if (q > 0) nuevos.push(x); });
-          if (!nuevos.length) throw err('datos', 'El pedido no puede quedar vacío; si no procede, recházalo.');
-          if (cambioF && !cambio && nuevos.length === p.items.length) { extra.items = nuevos; extra.reqFactura = resumenFactura(nuevos); }   // solo cambió qué lleva factura
-          if (cambio || nuevos.length !== p.items.length) {
-            extra.items = nuevos; extra.ajustado = true; extra.itemsOriginal = p.items; extra.ton = tonItems(nuevos); extra.reqFactura = resumenFactura(nuevos);
-            if (p.totales) { var sub = 0, tot = 0; nuevos.forEach(function (it) { sub += num(it.precio) * it.piezas; tot += num(it.conIva) * it.piezas; }); extra.totales = Object.assign({}, p.totales, { subtotal: r2(sub), total: r2(tot), iva: r2(tot - sub) }); }
-          }
-        }
+        if (Array.isArray(b.items)) Object.assign(extra, ajustar(p, b.items));   // el vendedor ajusta cantidades acordadas por teléfono
         if (b.notaInterna) extra.notaVendedor = clip(b.notaInterna, 400);
-        var m = {}; m['ix/recientes/' + p.id] = now();
+        var ct = leerCita(b.cita); if (ct) extra.cita = nuevaCita(p.cita, ct, S, 'sugerida');
+        var m = {}; m['ix/recientes/' + p.id] = now(); if (extra.cita) citaMulti(p, extra.cita, m);
         return Promise.resolve(db.update('cli', m)).then(function () { return cambiarEstado(p, 'confirmado', S.nombre, b.nota || 'Validado por teléfono', extra); })
-          .then(function (np) { return audit(S.u, 'confirmar', { id: p.id }).then(function () { return { ok: true, pedido: np }; }); });
+          .then(function (np) { return avisar(['ADMIN'], 'Pedido por revisar: ' + p.folio, p.skanName + ' · confirmado por ' + S.nombre + (extra.cita ? ' · sugiere ' + txCita(extra.cita) : ''), np, S).then(function () { return audit(S.u, 'confirmar', { id: p.id }); }).then(function () { return { ok: true, pedido: np }; }); });
       });
+    }
+    /* cantidades y factura corregidas por el vendedor (al confirmar) o por Ventas (al revisar) */
+    function ajustar(p, items) {
+      var extra = {};
+      var porCode = {}; p.items.forEach(function (it) { porCode[it.code] = it; });
+      var nuevos = []; var cambio = false, cambioF = false;
+      items.forEach(function (it) { var o = porCode[it.code]; var q = Math.floor(num(it.piezas)); if (!o) return; if (q !== o.piezas) cambio = true; var x = Object.assign({}, o, { piezas: q }); if (typeof it.conFactura === 'boolean' && it.conFactura !== o.conFactura) { x.conFactura = it.conFactura; cambioF = true; } if (q > 0) nuevos.push(x); });
+      if (!nuevos.length) throw err('datos', 'El pedido no puede quedar vacío; si no procede, recházalo.');
+      if (cambioF && !cambio && nuevos.length === p.items.length) { extra.items = nuevos; extra.reqFactura = resumenFactura(nuevos); }   // solo cambió qué lleva factura
+      if (cambio || nuevos.length !== p.items.length) {
+        extra.items = nuevos; extra.ajustado = true; extra.itemsOriginal = p.itemsOriginal || p.items; extra.ton = tonItems(nuevos); extra.reqFactura = resumenFactura(nuevos);
+        if (p.totales) { var sub = 0, tot = 0; nuevos.forEach(function (it) { sub += num(it.precio) * it.piezas; tot += num(it.conIva) * it.piezas; }); extra.totales = Object.assign({}, p.totales, { subtotal: r2(sub), total: r2(tot), iva: r2(tot - sub) }); }
+      }
+      return extra;
     }
     function stRechazar(S, b) {
       var motivo = clip(b.motivo, 300); if (motivo.length < 3) return Promise.reject(err('datos', 'Escribe el motivo.'));
       return cargaPedido(S, b.id).then(function (p) {
         if (!ABIERTOS[p.estado] || p.estado === 'liberado') throw err('estado', 'Este pedido ya no se puede rechazar.');
-        if (S.rol === 'vendedor' && p.estado !== 'enviado') throw err('estado', 'Ya fue confirmado: pide a Administración que lo cancele.');
+        if (S.rol === 'vendedor' && p.estado !== 'enviado' && !(p.estado === 'confirmado' && p.origen === 'vendedor')) throw err('estado', 'Ya fue confirmado: pide a Administración que lo cancele.');
         return cambiarEstado(p, 'rechazado', S.nombre, motivo, { motivo: motivo }).then(function () {
           var m = {}; if (p.remision) m['ix/remision/' + normRem(p.remision)] = null; m['ix/recientes/' + p.id] = now();
           return Promise.resolve(db.update('cli', m));
-        }).then(function () { return audit(S.u, 'rechazar', { id: p.id, motivo: motivo }); }).then(function () { return { ok: true }; });
+        }).then(function () { return avisar(['V_' + (p.vk || ''), p.estado === 'enviado' ? '' : 'ADMIN', p.cita && p.estado === 'fincado' ? 'EMB' : ''], 'Pedido cancelado: ' + (p.remision || p.folio), p.skanName + ' · ' + motivo + (p.cita && p.cita.emb ? ' · Embarques: cancela la unidad en el Programador' : ''), p, S); })
+          .then(function () { return audit(S.u, 'rechazar', { id: p.id, motivo: motivo }); }).then(function () { return { ok: true }; });
       });
     }
     function stFincar(S, b) {
       var rem = clip(b.remision, 40); if (normRem(rem).length < 2) return Promise.reject(err('datos', 'Escribe el número de pedido o remisión de Odoo.'));
       return cargaPedido(S, b.id).then(function (p) {
         if (p.estado !== 'confirmado') throw err('estado', p.estado === 'enviado' ? 'Primero lo debe confirmar el vendedor.' : 'Este pedido ya está ' + p.estado + '.');
+        var extra = Array.isArray(b.items) ? ajustar(p, b.items) : {}, ct = leerCita(b.cita);
+        if (ct || p.cita) extra.cita = nuevaCita(p.cita, ct || p.cita, S, 'propuesta');   // Ventas ya la revisó: sigue Embarques
         return g('ix/remision/' + normRem(rem)).then(function (otro) {
           if (otro && otro !== p.id) throw err('duplicado', 'Esa remisión ya está ligada a otro prepedido.');
           var m = {}; m['ix/remision/' + normRem(rem)] = p.id; var rn = remNum(rem); if (rn && rn !== normRem(rem)) m['ix/remNum/' + rn] = p.id; m['ix/recientes/' + p.id] = now();
+          var pc = Object.assign({}, p, { remision: rem }); if (extra.cita) { if (extra.ton != null) pc.ton = extra.ton; citaMulti(pc, extra.cita, m, p.cita); }
           return Promise.resolve(db.update('cli', m));
-        }).then(function () { return cambiarEstado(p, 'fincado', S.nombre, 'Fincado en Odoo · ' + rem, { remision: rem, fincadoPor: S.nombre, fincadoTs: now(), notaAdmin: clip(b.nota, 300) }); })
+        }).then(function () { return cambiarEstado(p, 'fincado', S.nombre, 'Fincado en Odoo · ' + rem, Object.assign(extra, { remision: rem, fincadoPor: S.nombre, fincadoTs: now(), notaAdmin: clip(b.nota, 300) })); })
+          .then(function (np) {
+            var tx = np.skanName + (extra.ajustado ? ' · Ventas ajustó los sacos' : '') + (np.cita ? ' · ' + txCita(np.cita) + ', falta que Embarques valide' : ' · sin horario de carga');
+            return avisar(['V_' + (np.vk || ''), np.cita ? 'EMB' : ''], 'Pedido ' + rem + (np.cita ? ' por validar en la agenda' : ' registrado en Odoo'), tx, np, S).then(function () { return np; });
+          })
           .then(function (np) { return audit(S.u, 'fincar', { id: p.id, remision: rem }).then(function () { return { ok: true, pedido: np }; }); });
+      });
+    }
+    /* =================== AGENDA DE CARGAS ===================
+       El vendedor SUGIERE día y hora → Ventas la revisa y la acomoda al fincar → Embarques VALIDA (última palabra).
+       Solo al validar se crea la unidad en /embarques (Programador y Cargadores); antes es un horario tentativo.
+         cita.estado: sugerida (vendedor) → propuesta (Ventas) → validada (Embarques, con cita.emb = unidad)
+         cita.prop:   cambio pedido sobre una cita ya validada; la unidad NO se mueve hasta que Embarques lo acepte.
+       cli/agenda/dias/{fecha}: «p_{pedido}» = tentativo · «{embarque}» = unidad del Programador (la mantiene onEmbarque). */
+    var LIMITES_BASE = { NISSAN: 30, ISUZU: 30, TORTON: 40, 'TRAILER 30 TON': 50, 'TRAILER 34 TON': 80 };
+    function dos(n) { return ('0' + n).slice(-2); }
+    function hoyMx() { var d = mxDate(now()); return d.y + '-' + dos(d.m) + '-' + dos(d.d); }
+    function sumaDias(f, n) { return new Date(Date.parse(f + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+    function esFecha(f) { return /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) && !isNaN(Date.parse(f + 'T12:00:00Z')) && new Date(f + 'T12:00:00Z').toISOString().slice(0, 10) === f; }
+    function esHora(h) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || '')); }
+    function txFecha(f) { var d = new Date(f + 'T12:00:00Z'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getUTCMonth()]; }
+    function txCita(c) { return txFecha(c.fecha) + ' ' + c.hora; }
+    function esSi(v) { return v === true || v === 1 || v === '1'; }
+    function leerCita(c) {
+      if (!c || (!c.fecha && !c.hora)) return null;
+      if (!esFecha(c.fecha) || !esHora(c.hora)) throw err('datos', 'Elige el día y la hora de llegada de la unidad.');
+      var h = hoyMx(); if (c.fecha < h) throw err('datos', 'Ese día ya pasó. Elige de hoy en adelante.');
+      if (c.fecha > sumaDias(h, 120)) throw err('datos', 'Esa fecha está demasiado lejos.');
+      return { fecha: c.fecha, hora: c.hora, tipo: clip(c.tipo, 30).toUpperCase(), nota: clip(c.nota, 200) };
+    }
+    function mismaCita(a, b) { return !!a && !!b && a.fecha === b.fecha && a.hora === b.hora && (a.tipo || '') === (b.tipo || ''); }
+    function porValidar(p) { return p.estado === 'fincado' && !!p.cita && (p.cita.estado !== 'validada' || !!p.cita.prop); }
+    function fechasCita(c) { var l = []; if (c && c.fecha) l.push(c.fecha); if (c && c.prop && c.prop.fecha !== c.fecha) l.push(c.prop.fecha); return l; }
+    function histCita(prev, c, quien, estado) { return ((prev && prev.hist) || []).concat([{ ts: now(), por: quien, e: estado, f: c.fecha, h: c.hora }]).slice(-20); }
+    function nuevaCita(prev, c, S, estado) {
+      return { fecha: c.fecha, hora: c.hora, tipo: c.tipo || (prev && prev.tipo) || '', nota: c.nota || (prev && prev.nota) || '', estado: estado, por: S.nombre, ts: now(), emb: null, prop: null, hist: histCita(prev, c, S.nombre, estado) };
+    }
+    /* escribe en m (rutas dentro de /cli) la cita del pedido y su renglón tentativo; quita el anterior */
+    function citaMulti(p, cita, m, antes) {
+      fechasCita(antes || p.cita).forEach(function (f) { m['agenda/dias/' + f + '/p_' + p.id] = null; });
+      m['pedidos/' + p.id + '/cita'] = cita;
+      var c = cita && (cita.estado === 'validada' ? cita.prop : cita);
+      if (c) m['agenda/dias/' + c.fecha + '/p_' + p.id] = { t: 'pre', pp: p.id, ped: p.remision || p.folio, cli: p.skanName || '', vk: p.vk || '', v: p.vendedorNombre || '', tipo: c.tipo || '', h: c.hora, ton: p.ton != null ? p.ton : tonItems(p.items), est: cita.estado === 'validada' ? 'cambio' : cita.estado };
+      return m;
+    }
+    function resumenEmb(e, id, vk) {
+      return { t: 'emb', id: id, ped: clip(e.pedido, 80), cli: clip(e.cliente, 120), vk: vk || '', tipo: clip(e.tipo, 30), h: esHora(e.horaProg) ? e.horaProg : '', and: clip(e.anden, 20), eco: clip(e.eco, 30), ton: Math.round(num(e.peso)) / 1000,
+        est: e.cancelado ? 'cancelado' : esSi(e.despachado) ? 'salio' : e.inicioCarga ? 'cargando' : 'programado' };
+    }
+
+    /* ---------- avisos al personal: canal por vendedor (V_clave), Ventas (ADMIN) y Embarques (EMB) ---------- */
+    function canalDe(S) { return S.rol === 'vendedor' ? 'V_' + S.vk : S.rol === 'admin' ? 'ADMIN' : (S.rol === 'programacion' || S.rol === 'progmaster') ? 'EMB' : ''; }
+    function avisar(canales, titulo, texto, p, S) {
+      var mio = S ? canalDe(S) : '', vistos = {};
+      var l = canales.filter(function (c) { if (!c || c === 'V_' || c === mio || vistos[c]) return false; vistos[c] = 1; return true; });
+      return Promise.all(l.map(function (c) {
+        return g('avisos/' + c).then(function (o) {
+          var m = {}, ks = Object.keys(o || {}).sort(function (x, y) { return num(o[x].ts) - num(o[y].ts); });
+          ks.slice(0, Math.max(0, ks.length - 59)).forEach(function (k) { m['avisos/' + c + '/' + k] = null; });
+          m['avisos/' + c + '/' + newId()] = { ts: now(), t: clip(titulo, 120), c: clip(texto, 300), ped: (p && p.id) || '', por: S ? S.nombre : '' };
+          return Promise.resolve(db.update('cli', m));
+        });
+      })).catch(function () {});   // un aviso que falla nunca detiene el pedido
+    }
+    function avisosDe(S) {
+      var c = S.rol === 'gerencia' ? ['ADMIN', 'EMB'] : [canalDe(S)];
+      return Promise.all(c.map(function (x) { return g('avisos/' + x); }).concat([g('avisosLeido/' + keyp(S.u))])).then(function (a) {
+        var leido = num(a.pop()), l = [];
+        a.forEach(function (o) { Object.keys(o || {}).forEach(function (k) { l.push(Object.assign({ id: k, nuevo: num(o[k].ts) > leido }, o[k])); }); });
+        l.sort(function (x, y) { return y.ts - x.ts; });
+        return { lista: l.slice(0, 40), nuevos: l.filter(function (x) { return x.nuevo; }).length };
+      });
+    }
+
+    /* ---------- prepedido que levanta el vendedor (nace confirmado: él lo autoriza) ---------- */
+    function carterasDe(S) {
+      if (S.rol === 'vendedor') return Promise.resolve([S.vk]);
+      return Promise.resolve(db.get('skan/_index')).then(function (x) {
+        var vs = (x && x.vendors) || [];
+        return S.rol === 'admin' ? vs.filter(function (v) { return /^ADMINISTRACI/.test(v); }) : vs;   // Administración solo levanta a los clientes de su propia cartera
+      });
+    }
+    function paramsAgenda() {
+      return Promise.all([Promise.resolve(db.get('config/limites')), Promise.resolve(db.get('config/capacidad'))]).then(function (a) {
+        var l = a[0] && Object.keys(a[0]).length ? a[0] : LIMITES_BASE, c = a[1] || {}, lim = {};
+        Object.keys(l).forEach(function (k) { lim[k] = num(l[k]) || 45; });
+        return { limites: lim, ini: esHora(c.ini) ? c.ini : '06:00', fin: esHora(c.fin) ? c.fin : '23:00', andenes: Math.max(1, num(c.andenes, 1) || 1), maniobra: c.maniobra != null && c.maniobra !== '' ? num(c.maniobra) : 5, hoy: hoyMx() };
+      });
+    }
+    function stNuevoDatos(S) {
+      return Promise.all([carterasDe(S), paramsAgenda()]).then(function (a) {
+        return Promise.all(a[0].map(function (vk) { return leerSkanVendor(vk).then(function (p) { return ((p && p.rows) || []).map(function (r) { return { n: r.n, vk: vk, v: p.v || vk, avg: Math.round(r.avg || 0) }; }); }); })).then(function (l) {
+          var cl = [].concat.apply([], l).sort(function (x, y) { return x.n.localeCompare(y.n); });
+          return { clientes: cl, carteras: a[0], params: a[1] };
+        });
+      });
+    }
+    // Cliente de la cartera (o nuevo, sin compras) al que se le levanta el pedido, ya validado contra lo que puede ver esta persona
+    function clientePara(S, b) {
+      var nombre = clip(b.skanName, 160), vk = S.rol === 'vendedor' ? S.vk : keyp(b.vk);
+      if (nombre.length < 3) return Promise.reject(err('datos', 'Elige el cliente.'));
+      return carterasDe(S).then(function (cs) {
+        if (cs.indexOf(vk) < 0) throw err('permiso', 'Ese cliente no es de tu cartera.', 403);
+        return Promise.all([filaCliente(vk, nombre), leerSkanVendor(vk)]);
+      }).then(function (a) {
+        if (!a[0] && !b.nuevo) throw err('datos', 'Ese cliente no aparece en tu cartera. Si es nuevo, captúralo como cliente nuevo.');
+        var n = a[0] ? a[0].row.n : nombre.toUpperCase(), ck = keyp(n);
+        return g('clientes/' + ck).then(function (cc) {
+          return { nombre: n, vk: vk, v: (a[0] && a[0].meta.v) || (a[1] && a[1].v) || vk, ck: ck, fila: a[0], cc: cc || {}, nuevo: !a[0] };
+        });
+      });
+    }
+    function stNuevoCliente(S, b) {
+      return clientePara(S, b).then(function (c) {
+        return getConfig().then(function (cfg) { return preciosCliente(c.cc, cfg); }).then(function (pr) { return { cliente: c.nombre, nuevo: c.nuevo, precios: pr }; });
+      });
+    }
+    function stCrearPrepedido(S, b) {
+      var clave = String(b.clave || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24), id = clave.length >= 10 ? 'v' + clave : newId();
+      var ct; try { ct = leerCita(b.cita); if (!ct) throw err('datos', 'Sugiere el día y la hora de llegada de la unidad.'); } catch (e) { return Promise.reject(e); }
+      return g('pedidos/' + id).then(function (ya) {
+        if (ya) { if (!verPedido(S, ya)) throw err('permiso', 'Vuelve a intentarlo.', 403); return { ok: true, repetido: true, pedido: ya }; }   // reintento por mala señal: no duplica
+        return rateLimit('VEND' + S.u, 'pedido', 80).then(function () { return Promise.all([clientePara(S, b), getConfig()]); }).then(function (a) {
+          var c = a[0];
+          return Promise.all([preciosCliente(c.cc, a[1]), g('ix/clienteUid/' + c.ck)]).then(function (x) {
+            var A = armar(x[0], b), destino = A.modalidad === 'entrega' ? clip(b.destino, 80) : '';
+            if (A.modalidad === 'entrega' && !A.totales && destino) A.entregaLabel = 'Entrega · ' + destino;
+            var uids = Object.keys(x[1] || {});   // si el cliente ya usa la app, también ve y sigue este pedido
+            return Promise.all(uids.map(function (k) { return g('usuarios/' + k); })).then(function (us) {
+              var act = us.filter(function (z) { return z && z.estado === 'activo'; }), u0 = act[0] || null;
+              return folioNuevo().then(function (folio) {
+                var t = now(), d = mxDate(t), cita = nuevaCita(null, ct, S, 'sugerida');
+                var ped = { id: id, folio: folio, origen: 'vendedor', levantadoPor: S.nombre, uid: u0 ? u0.uid : '', clienteKey: c.ck, skanName: c.nombre, clienteNuevo: c.nuevo || null, razonSocial: u0 ? u0.razonSocial : c.nombre, numCliente: (u0 && u0.numCliente) || '',
+                  contacto: u0 ? u0.nombre : '', tel: u0 ? u0.tel : tel10(b.tel), telContacto: (u0 && u0.telContacto) || '', vk: c.vk, vendedorNombre: c.v, modalidad: A.modalidad, entregaLabel: A.entregaLabel, destino: destino, negocio: (u0 && u0.negocio) || null,
+                  items: A.items, ton: tonItems(A.items), reqFactura: resumenFactura(A.items), totales: A.totales, nota: '', notaVendedor: clip(b.nota, 400), estado: 'confirmado', creado: t, actualizado: t, confirmadoPor: S.nombre, confirmadoTs: t, cita: cita,
+                  snap: { mes: d.m, sacosMes: c.fila ? sumaMes(c.fila.row, d.m) : 0 }, hist: [{ e: 'enviado', ts: t, por: S.nombre, nota: 'Levantado por el vendedor' }, { e: 'confirmado', ts: t, por: S.nombre, nota: 'Autorizado por el vendedor' }] };
+                var m = {}; m['pedidos/' + id] = ped; m['ix/abiertos/' + id] = 'confirmado'; m['ix/recientes/' + id] = t; if (c.vk) m['ix/vendPed/' + c.vk + '/' + id] = t; act.forEach(function (z) { m['ix/uidPed/' + z.uid + '/' + id] = t; });
+                var cm = citaMulti(ped, cita, {}, null); Object.keys(cm).forEach(function (k) { if (k.indexOf('agenda/') === 0) m[k] = cm[k]; });
+                return Promise.resolve(db.update('cli', m)).then(function () { return erpSync(ped, S.nombre).catch(function () {}); })
+                  .then(function () { return avisar(['ADMIN', 'V_' + c.vk], 'Prepedido por revisar: ' + folio, c.nombre + ' · ' + ped.ton + ' t · sugiere ' + txCita(cita) + ' · ' + S.nombre, ped, S); })
+                  .then(function () { var ms = mensajeEstado(ped); return notificar(ped.uid, ms.t, ms.c, { pedido: id, estado: 'confirmado' }); })
+                  .then(function () { return audit(S.u, 'crearPrepedido', { id: id, folio: folio, cliente: c.nombre }); })
+                  .then(function () { return { ok: true, pedido: ped }; });
+              });
+            });
+          });
+        });
+      });
+    }
+
+    // El cliente activó su app después: los pedidos abiertos que le levantó su vendedor aparecen en «Mis pedidos»
+    function ligarPedidos(uid, ck) {
+      return Promise.all([g('ix/abiertos'), g('usuarios/' + uid)]).then(function (a) {
+        return Promise.all(Object.keys(a[0] || {}).map(function (id) { return g('pedidos/' + id); })).then(function (l) {
+          var m = {}, u = a[1] || {};
+          l.filter(function (p) { return p && p.origen === 'vendedor' && p.clienteKey === ck; }).forEach(function (p) {
+            m['ix/uidPed/' + uid + '/' + p.id] = p.creado;
+            if (!p.uid) { m['pedidos/' + p.id + '/uid'] = uid; m['pedidos/' + p.id + '/contacto'] = u.nombre || ''; m['pedidos/' + p.id + '/tel'] = u.tel || ''; }
+          });
+          return Object.keys(m).length ? Promise.resolve(db.update('cli', m)) : null;
+        });
+      }).catch(function () {});
+    }
+
+    /* ---------- agenda ---------- */
+    // Primera vez: copia a la agenda las unidades ya programadas de hoy en adelante. Después la mantiene onEmbarque.
+    function sembrarAgenda() {
+      return g('agenda/sembrado').then(function (x) {
+        if (x) return;
+        var h = hoyMx();
+        return Promise.resolve(db.desde ? db.desde('embarques', 'fechaProg', h) : db.get('embarques')).then(function (o) {
+          var m = { 'agenda/sembrado': now() };
+          Object.keys(o || {}).forEach(function (k) { var e = o[k]; if (e && esFecha(e.fechaProg) && e.fechaProg >= h) m['agenda/dias/' + e.fechaProg + '/' + k] = resumenEmb(e, k, ''); });
+          return Promise.resolve(db.update('cli', m));
+        });
+      });
+    }
+    var _mios = {};   // nombres de la cartera del vendedor (5 min): para reconocer sus unidades capturadas a mano en el Programador
+    function carteraKeys(vk) {
+      var c = _mios[vk]; if (c && now() - c.ts < 3e5) return Promise.resolve(c.k);
+      return leerSkanVendor(vk).then(function (p) { var k = {}; ((p && p.rows) || []).forEach(function (r) { k[keyp(r.n)] = 1; }); _mios[vk] = { ts: now(), k: k }; return k; });
+    }
+    function stAgenda(S, b) {
+      var desde = esFecha(b.desde) ? b.desde : hoyMx(), n = Math.min(14, Math.max(1, Math.floor(num(b.dias, 7)))), fs = [];
+      for (var i = 0; i < n; i++) fs.push(sumaDias(desde, i));
+      return sembrarAgenda().then(function () {
+        return Promise.all([Promise.all(fs.map(function (f) { return g('agenda/dias/' + f); })), paramsAgenda(), S.rol === 'vendedor' ? carteraKeys(S.vk) : null]);
+      }).then(function (a) {
+        var dias = {};
+        a[0].forEach(function (o, i) {
+          dias[fs[i]] = Object.keys(o || {}).map(function (k) {
+            var x = Object.assign({ k: k }, o[k]);
+            if (S.rol === 'vendedor' && x.vk !== S.vk && !(a[2] || {})[keyp(x.cli)]) return { k: k, t: x.t, h: x.h, tipo: x.tipo, est: x.est, ajeno: true };   // de otro vendedor: solo que está ocupado
+            return x;
+          }).sort(function (x, y) { return String(x.h || '99').localeCompare(String(y.h || '99')); });
+        });
+        return { dias: dias, params: a[1] };
+      });
+    }
+    function stCitaMover(S, b) {
+      var ct; try { ct = leerCita(b.cita); if (!ct) throw err('datos', 'Elige el día y la hora.'); } catch (e) { return Promise.reject(e); }
+      return cargaPedido(S, b.id).then(function (p) {
+        if (['confirmado', 'fincado'].indexOf(p.estado) < 0) throw err('estado', p.estado === 'enviado' ? 'Primero confirma el prepedido.' : 'Este pedido ya no se puede agendar (' + p.estado + ').');
+        if (S.rol === 'vendedor' && p.cita && p.cita.estado === 'propuesta') throw err('estado', 'Ventas ya acomodó este horario. Pídele a Ventas el cambio.');
+        if (p.cita && mismaCita(p.cita, ct) && !p.cita.prop && (S.rol === 'vendedor' || p.cita.estado !== 'sugerida')) return { ok: true, sinCambio: true };
+        var val = p.cita && p.cita.estado === 'validada', nueva;
+        if (val && mismaCita(p.cita, ct)) nueva = Object.assign({}, p.cita, { prop: null });   // retira el cambio que había pedido
+        else if (val) nueva = Object.assign({}, p.cita, { prop: { fecha: ct.fecha, hora: ct.hora, tipo: ct.tipo || p.cita.tipo || '', nota: ct.nota, por: S.nombre, ts: now() }, hist: histCita(p.cita, ct, S.nombre, 'pide cambio') });
+        else nueva = nuevaCita(p.cita, ct, S, S.rol === 'vendedor' ? 'sugerida' : 'propuesta');
+        var m = citaMulti(p, nueva, {});
+        return Promise.resolve(db.update('cli', m)).then(function () {
+          var ref = p.remision || p.folio;
+          return avisar(['V_' + (p.vk || ''), 'ADMIN', p.estado === 'fincado' ? 'EMB' : ''], val ? 'Piden cambio de horario: ' + ref : 'Horario por validar: ' + ref, p.skanName + ' · ' + (p.cita ? 'de ' + txCita(p.cita) + ' a ' : '') + txCita(ct) + (ct.nota ? ' · ' + ct.nota : ''), p, S);
+        }).then(function () { return audit(S.u, 'citaMover', { id: p.id, a: txCita(ct) }); }).then(function () { return { ok: true }; });
+      });
+    }
+    function stCitaValidar(S, b) {
+      var ct; try { ct = b.juntar ? null : leerCita(b.cita); if (!b.juntar && !ct) throw err('datos', 'Elige el día y la hora.'); } catch (e) { return Promise.reject(e); }
+      return cargaPedido(S, b.id).then(function (p) {
+        if (p.estado !== 'fincado') throw err('estado', p.estado === 'confirmado' ? 'Falta que Ventas lo revise y ponga el número de Odoo.' : 'Este pedido ya está ' + p.estado + '.');
+        var eid = b.juntar ? clip(b.juntar, 60) : ((p.cita && p.cita.emb) || 'pp_' + p.id);
+        if (/[.#$\[\]\/]/.test(eid)) throw err('datos', 'Unidad no válida.');
+        if (b.juntar && p.cita && p.cita.emb) throw err('estado', 'Este pedido ya tiene unidad. Muévelo desde el Programador.');
+        return Promise.resolve(db.get('embarques/' + eid)).then(function (e) {
+          if (e && (esSi(e.despachado) || (e.cancelado && b.juntar))) throw err('estado', 'Esa unidad ya salió o está cancelada.');
+          if (b.juntar && !e) throw err('no_existe', 'No encontré esa unidad.', 404);
+          if (e && e.inicioCarga && ct && (ct.fecha !== e.fechaProg || ct.hora !== e.horaProg)) throw err('estado', 'Esa unidad ya se está cargando.');
+          var m = {}, B = 'embarques/' + eid + '/', kg = Math.round((p.ton != null ? p.ton : tonItems(p.items)) * 1000);
+          var det = (p.folio + ' · ' + p.items.map(function (it) { return it.piezas + ' ' + it.nombre + (it.conFactura === false ? ' (sin factura)' : ''); }).join(', ') + ' · ' + (p.entregaLabel || '') + (p.notaVendedor ? ' · ' + p.notaVendedor : '') + (p.nota ? ' · ' + p.nota : '')).slice(0, 900);
+          if (b.juntar) {
+            ct = { fecha: e.fechaProg, hora: esHora(e.horaProg) ? e.horaProg : ((p.cita && p.cita.hora) || '08:00'), tipo: e.tipo || '' };
+            var ya = String(e.pedido || '').split(/[,;/]/).some(function (x) { return normRem(x) === normRem(p.remision); });
+            if (!ya) { m[B + 'pedido'] = (e.pedido ? e.pedido + ', ' : '') + p.remision; m[B + 'peso'] = String(num(e.peso) + kg); m[B + 'obs'] = ((e.obs ? e.obs + ' | ' : '') + det).slice(0, 1800); if (keyp(e.cliente).indexOf(keyp(p.skanName)) < 0) m[B + 'cliente'] = (e.cliente ? e.cliente + ' / ' : '') + p.skanName; }
+          } else if (e && !e.cancelado) {
+            m[B + 'fechaProg'] = ct.fecha; m[B + 'horaProg'] = ct.hora; if (ct.tipo) m[B + 'tipo'] = ct.tipo; if (b.anden) m[B + 'anden'] = clip(b.anden, 20);
+            if (e.horaSalidaProg && e.horaProg !== ct.hora) m[B + 'horaSalidaProg'] = '';   // era de la hora anterior: el Programador la vuelve a calcular
+          } else {
+            m['embarques/' + eid] = { id: eid, pedido: p.remision, cliente: p.skanName, familia: '', destino: p.destino || (p.modalidad === 'recoge' ? 'RECOGE EN PLANTA' : ''), estado: '', operador: '', eco: '', tipo: ct.tipo || (p.cita && p.cita.tipo) || '', peso: String(kg), anden: clip(b.anden, 20), fechaProg: ct.fecha, horaProg: ct.hora, horaSalidaProg: '', turno: '',
+              cargador: '', cargador2: '', monta: '', candado: '', colocacion: '', inicioCarga: '', finCarga: '', libSAP: '', horaSalida: '', kilos: '', sacos: '', fechaCarga: '', despachado: false, motivo: '', obs: det, origen: 'prepedido', prepedido: p.id };
+          }
+          var cita = Object.assign(nuevaCita(p.cita, ct, S, 'validada'), { emb: eid, anden: clip(b.anden, 20) || (e && e.anden) || '' });
+          var c = citaMulti(p, cita, {}); Object.keys(c).forEach(function (k) { m['cli/' + k] = c[k]; });
+          m['cli/ix/embPed/' + eid + '/' + p.id] = now();
+          return Promise.resolve(db.update('/', m)).then(function () {   // todo junto: la unidad y la cita, o nada
+            var ref = p.remision, antes = p.cita && p.cita.estado === 'validada' ? p.cita : null, sug = p.cita && (p.cita.prop || p.cita);
+            var tit = antes && mismaCita(antes, cita) && p.cita.prop ? 'Sin cambio de horario: ' + ref : antes ? 'Cambio de programa: ' + ref : 'Carga confirmada: ' + ref;
+            var tx = p.skanName + ' · ' + txCita(cita) + (cita.anden ? ' · andén ' + cita.anden : '') + (!antes && sug && !(sug.fecha === cita.fecha && sug.hora === cita.hora) ? ' (se había pedido ' + txCita(sug) + ')' : antes && !mismaCita(antes, cita) ? ' (estaba ' + txCita(antes) + ')' : '') + (b.nota ? ' · ' + clip(b.nota, 160) : '');
+            return avisar(['V_' + (p.vk || ''), 'ADMIN'], tit, tx, p, S)
+              .then(function () { return antes && mismaCita(antes, cita) ? null : notificar(p.uid, antes ? 'Cambió el horario de tu pedido ' + p.folio : 'Tu pedido ' + p.folio + ' ya tiene horario', 'Carga programada: ' + txCita(cita) + '.', { pedido: p.id }); });
+          }).then(function () { return audit(S.u, 'citaValidar', { id: p.id, a: txCita(cita), emb: eid }); }).then(function () { return { ok: true, cita: cita }; });
+        });
+      });
+    }
+    /* Lo que pasa en el Programador se refleja en la agenda y avisa: mover fecha/hora, cancelar o borrar la unidad.
+       Si Embarques captura la unidad a mano con el número del pedido (como siempre), se liga sola y queda validada. */
+    function agendaEmbarque(antes, desp, id) {
+      if (!id) return Promise.resolve();
+      var vivo = desp && !desp.cancelado, lim = sumaDias(hoyMx(), -7), fa = antes && antes.fechaProg, fd = desp && desp.fechaProg;
+      if (!((esFecha(fa) && fa >= lim) || (esFecha(fd) && fd >= lim))) return Promise.resolve();   // historia vieja: no toca la agenda
+      return g('ix/embPed/' + id).then(function (ix) {
+        var ids = Object.keys(ix || {});
+        var nums = vivo && !esSi(desp.despachado) && (!antes || antes.pedido !== desp.pedido || antes.cancelado) ? String(desp.pedido || '').split(/[,;/]|\s+y\s+/i).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+        return Promise.all(nums.map(function (pp) { return g('ix/remision/' + normRem(pp)).then(function (x) { var rn = remNum(pp); return x || (rn ? g('ix/remNum/' + rn).then(function (y) { return y || g('ix/remision/' + rn); }) : null); }); })).then(function (l) {
+          l.forEach(function (x) { if (x && ids.indexOf(x) < 0) ids.push(x); });
+          return Promise.all(ids.map(function (x) { return g('pedidos/' + x); }));
+        });
+      }).then(function (peds) {
+        var m = {}, av = [], vk = '';
+        peds.filter(Boolean).forEach(function (p) {
+          var c = p.cita, mia = c && c.emb === id; if (mia || !c || !c.emb) vk = vk || p.vk || '';
+          if (p.estado !== 'fincado') return;
+          if (mia && !vivo) {
+            var libre = Object.assign({}, c, { estado: 'propuesta', emb: null, prop: null, por: 'Programación de embarques', ts: now(), hist: histCita(c, c, 'Programación de embarques', 'unidad cancelada') });
+            citaMulti(p, libre, m); m['ix/embPed/' + id + '/' + p.id] = null;
+            av.push([p, 'Se canceló la unidad: ' + (p.remision || p.folio), p.skanName + ' · era ' + txCita(c) + '. Hay que reagendar.', ['V_' + (p.vk || ''), 'ADMIN', 'EMB'], 'Se canceló la unidad de tu pedido ' + p.folio, 'En cuanto tenga nuevo horario te avisamos.']);
+            return;
+          }
+          if (!vivo || (c && c.emb && !mia) || !esFecha(fd)) return;
+          var h = esHora(desp.horaProg) ? desp.horaProg : (c && c.hora) || '', n = { fecha: fd, hora: h, tipo: desp.tipo || (c && c.tipo) || '' };
+          if (!h) return;
+          if (mia && c.fecha === n.fecha && c.hora === n.hora) return;
+          var nc = Object.assign({}, c || {}, n, { estado: 'validada', emb: id, prop: null, anden: desp.anden || '', por: 'Programación de embarques', ts: now(), hist: histCita(c, n, 'Programación de embarques', 'validada') });
+          citaMulti(p, nc, m); m['ix/embPed/' + id + '/' + p.id] = now();
+          av.push([p, (mia ? 'Cambio de programa: ' : 'Carga confirmada: ') + (p.remision || p.folio), p.skanName + ' · ' + txCita(n) + (c && !(c.fecha === n.fecha && c.hora === n.hora) ? ' (estaba ' + txCita(c) + ')' : ''), ['V_' + (p.vk || ''), 'ADMIN'], mia ? 'Cambió el horario de tu pedido ' + p.folio : 'Tu pedido ' + p.folio + ' ya tiene horario', 'Carga programada: ' + txCita(n) + '.']);
+        });
+        if (esFecha(fa) && (!desp || fa !== fd)) m['agenda/dias/' + fa + '/' + id] = null;
+        if (desp && esFecha(fd)) m['agenda/dias/' + fd + '/' + id] = resumenEmb(desp, id, vk);
+        return Promise.resolve(Object.keys(m).length ? db.update('cli', m) : null).then(function () {
+          return Promise.all(av.map(function (x) { return avisar(x[3], x[1], x[2], x[0], null).then(function () { return notificar(x[0].uid, x[4], x[5], { pedido: x[0].id }); }); }));
+        });
       });
     }
     function stEditarRemision(S, b) {
@@ -799,14 +1115,22 @@
           m['pedidos/' + p.id + '/remision'] = rem;
           m['pedidos/' + p.id + '/remHist'] = (p.remHist || []).concat([{ de: p.remision || '', a: rem, por: S.nombre, ts: t, motivo: motivo }]);
           m['pedidos/' + p.id + '/actualizado'] = t;
+          if (p.cita && p.cita.estado !== 'validada') citaMulti(Object.assign({}, p, { remision: rem }), p.cita, m);
           return Promise.resolve(db.update('cli', m));
+        }).then(function () {   // la unidad ya programada lleva el número: se corrige también ahí
+          if (!p.cita || !p.cita.emb) return;
+          return Promise.resolve(db.get('embarques/' + p.cita.emb)).then(function (e) {
+            if (!e || e.despachado) return;
+            var ps = String(e.pedido || '').split(',').map(function (x) { x = x.trim(); return normRem(x) === normRem(p.remision) ? rem : x; }).join(', ');
+            return ps === e.pedido ? null : Promise.resolve(db.update('embarques/' + p.cita.emb, { pedido: ps }));
+          });
         }).then(function () { return audit(S.u, 'editarRemision', { id: p.id, de: p.remision, a: rem }); }).then(function () { return { ok: true }; });
       });
     }
     function liberar(p, datos, quien) {
       if (!datos.ton) { var tl = (datos.lotes || []).reduce(function (a, l) { return a + prodKg(l.prod) * num(l.sacos); }, 0) / 1000; datos.ton = Math.round(tl * 1000) / 1000 || 0; }
       return cambiarEstado(p, 'liberado', quien, datos.nota || 'Liberado por Cargadores', { liberacion: datos }).then(function (np) {
-        var m = {}; m['ix/recientes/' + p.id] = now(); return Promise.resolve(db.update('cli', m)).then(function () { return np; });
+        var m = {}; m['ix/recientes/' + p.id] = now(); return Promise.resolve(db.update('cli', m)).then(function () { return avisar(['V_' + (p.vk || '')], 'Salió ' + (p.remision || p.folio), p.skanName + ' · salida ' + (datos.hora || '') + (datos.unidad ? ' · ' + datos.unidad : ''), np, null); }).then(function () { return np; });
       });
     }
     function stLiberarManual(S, b) {
@@ -825,7 +1149,11 @@
       }).then(function () { return { ok: true }; });
     }
     // Llamado por el disparador de /embarques: cuando Cargadores finaliza (libera) una unidad.
-    function onEmbarque(antes, despues) {
+    function onEmbarque(antes, despues, id) {
+      return agendaEmbarque(antes, despues, id || (despues && despues.id) || (antes && antes.id)).catch(function (e) { if (typeof console !== 'undefined') console.warn('agenda', e && e.message); })
+        .then(function () { return liberarPorEmbarque(antes, despues); });
+    }
+    function liberarPorEmbarque(antes, despues) {
       if (!despues || !despues.despachado || despues.cancelado) return Promise.resolve(null);
       if (antes && antes.despachado) return Promise.resolve(null);
       var ped = despues.pedido; if (!ped) return Promise.resolve(null);
@@ -888,7 +1216,7 @@
           m['clientes/' + ck + '/skanName'] = nombre; m['clientes/' + ck + '/vk'] = vk || '';
           if (cat) m['clientes/' + ck + '/catKey'] = keyp(b.catKey);
           return Promise.resolve(db.update('cli', m));
-        }).then(function () { return notificar(uid, '¡Tu cuenta está activa!', 'Ya puedes hacer prepedidos. Tu avance aparecerá cuando se publique tu primera compra.', { tipo: 'activa' }); })
+        }).then(function () { return ligarPedidos(uid, ck); }).then(function () { return notificar(uid, '¡Tu cuenta está activa!', 'Ya puedes hacer prepedidos. Tu avance aparecerá cuando se publique tu primera compra.', { tipo: 'activa' }); })
           .then(function () { return audit(S.u, 'vincularSinCartera', { uid: uid, cliente: nombre, catalogo: !!cat }); }).then(function () { return { ok: true }; });
       });
     }
@@ -923,7 +1251,7 @@
           if (b.catKey) m['clientes/' + ck + '/catKey'] = keyp(b.catKey);
           else if (!cc.catKey && us.sugerencias && us.sugerencias[0] && us.sugerencias[0].sc >= 1) m['clientes/' + ck + '/catKey'] = us.sugerencias[0].catKey;
           return Promise.resolve(db.update('cli', m));
-        }).then(function () { return notificar(uid, '¡Tu cuenta está activa!', 'Ya puedes ver tu avance, tu histórico y hacer prepedidos.', { tipo: 'activa' }); })
+        }).then(function () { return ligarPedidos(uid, ck); }).then(function () { return notificar(uid, '¡Tu cuenta está activa!', 'Ya puedes ver tu avance, tu histórico y hacer prepedidos.', { tipo: 'activa' }); })
           .then(function () { return audit(S.u, 'vincular', { uid: uid, cliente: nombre }); }).then(function () { return { ok: true }; });
       });
     }

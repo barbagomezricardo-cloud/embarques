@@ -248,6 +248,7 @@ function servClass(n){const t=servicioCliente(n);return t==='CHALAN'?'serv-card-
 
   <div class="tabs">
     <button data-v="tabla" data-basc class="active" onclick="setView('tabla')">📋 Programación</button>
+    <button onclick="window.CliStaff&&CliStaff.abrir('agenda')">📅 Agenda de pedidos <span id="agendaCount" class="pill p-late" style="margin-left:4px;display:none"></span></button>
     <button data-v="dash" onclick="setView('dash')">📊 Tablero</button>
     <button data-v="arrastre" onclick="setView('arrastre')">⚠️ Arrastres y pendientes <span id="arrCount" class="pill p-warn" style="margin-left:4px"></span></button>
     <button data-v="flota" onclick="setView('flota')">🚚 Flota y mantenimiento <span id="flotaCount" class="pill p-late" style="margin-left:4px"></span></button>
@@ -4438,6 +4439,6 @@ function addMotivo(){
 <!-- App Clientes: panel de prepedidos, registros, mensajes y fletes (ver clientes/LEEME.md) -->
 <script src="capacidad-19h.js?v=20261223"></script>
 <script src="clientes/config.js"></script>
-<script src="clientes/cli-staff.js?v=20261121" data-modo="programador" defer></script>
+<script src="clientes/cli-staff.js?v=20261229" data-modo="programador" defer></script>
 </body>
 </html>

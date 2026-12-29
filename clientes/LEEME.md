@@ -34,6 +34,17 @@ Direcciones, una vez publicadas en GitHub Pages:
 
 > **Importante para que la liberación se ligue sola:** Programación debe capturar en el embarque (campo «Pedido») el mismo número que Administración escribió al fincar. Si un embarque lleva varios pedidos, se separan con coma. El número se reconoce aunque cambie el prefijo (por ejemplo, «S00124», «PEDIDO 124» o «124»).
 
+### Prepedido levantado por el vendedor y agenda de cargas
+1. **Vendedor** (`vendedor.html` → «📝 Levantar prepedido», en la lista o en la tarjeta del cliente). Elige productos, factura, entrega y **sugiere día, hora y unidad**. Nace autorizado por él: pasa directo a «Por revisar y registrar en Odoo». Si el cliente tiene su app activa lo ve en «Mis pedidos»; si la activa después, se le ligan los que sigan abiertos.
+2. **Ventas** corrige sacos o factura, acomoda el horario según disponibilidad, captura en Odoo y escribe el número.
+3. **Embarques** (Programador → «📅 Agenda de pedidos») valida, cambia el horario o lo suma a una unidad ya programada. **Hasta ese momento** se crea la unidad en el Programador y en Cargadores, con número, cliente, productos, kilos y notas.
+4. **Cambios.** Si Embarques mueve, cancela o borra la unidad en el Programador, la agenda se actualiza y se avisa al vendedor, a Ventas y al cliente. Si el vendedor o Ventas piden mover una cita validada, la unidad no se mueve hasta que Embarques acepte. Si Embarques captura la unidad a mano con el número del pedido, se liga sola.
+
+- **Disponibilidad:** usa los minutos por unidad y el horario, andenes y maniobra de «Capacidad y tiempo extra» del Programador. Avisa si se encima; no bloquea.
+- **Quién ve qué:** el vendedor ve lo suyo y, de los demás, solo «Horario ocupado». El cliente solo ve el horario ya validado.
+- **Avisos:** pestaña 🔔, contador, sonido y notificación del navegador, con la app abierta (revisa cada 20 a 80 segundos).
+- **Datos:** `cli/agenda/dias/{fecha}`, `cli/avisos/{canal}`, `pedidos/{id}/cita`, `cli/ix/embPed/{embarque}`.
+
 ### Productos disponibles para venta
 Panel «Clientes» → **Productos**. El master (usuario de gerencia o master del programador) apaga un producto cuando no hay existencia o no se debe vender, y lo vuelve a encender para reactivarlo. El cambio es inmediato: el cliente lo ve como «No disponible» y el servidor rechaza cualquier prepedido que lo incluya. Vendedores y Administración solo consultan.
 
@@ -95,6 +106,14 @@ Mientras no se despliegue, la app funciona igual que antes: el cliente ve las ca
 Solo **Gerencia** ve y da de alta clientes (registros, vincular, suspender) y recibe teléfonos, dirección y ubicación GPS. El vendedor ve el teléfono de **sus** clientes (sin GPS ni dirección); Administración y Programación solo ven lo del pedido (cliente, productos, factura, entrega, remisión). El filtro está en el servidor: mientras no se despliegue, sigue la regla anterior.
 1. En Cloud Shell reemplaza `functions/cli-core.js` por el nuevo **`clientes/funciones/cli-core.js`**.
 2. Despliega: `firebase deploy --only functions:cliApi`
+
+### Actualización · prepedido del vendedor y agenda de cargas (29-dic-2026)
+**Orden:** primero el servidor, después publicar la página (Merge).
+1. En Cloud Shell: `curl -sL https://raw.githubusercontent.com/barbagomezricardo-cloud/embarques/prepedido-vendedor-agenda/clientes/actualizar.sh | RAMA=prepedido-vendedor-agenda bash`
+2. Merge del Pull Request.
+3. En el panel de usuarios, cada vendedor necesita el rol **Vendedor** en «Clientes · panel del personal» (además de su clave en «App del vendedor»); las asistentes, **Administración**; Citlali, **super-usuario** en el Programador.
+
+Para regresar el servidor a la versión anterior: el mismo comando con `VOLVER=1 bash`.
 
 ### Paso 5. Licencia
 En tu Panel de Licencia puedes agregar dos interruptores: **`clientes`** (la app de clientes) y **`clientes_personal`** (el panel del personal). Si no los agregas, heredan la licencia general, y «Apagar TODO» también los apaga.
@@ -172,6 +191,8 @@ La **versión web instalable** queda funcionando en paralelo. Es la que puedes r
 
 ## Pruebas
 - `node clientes/pruebas/flujo.test.js` recorre el flujo completo con la lógica real: registro, validación, prepedido, confirmación con ajuste, fincado, cambio de remisión, liberación por Cargadores, facturación, mensajes, interruptor de precios y aislamiento entre clientes. También verifica que la calculadora de fletes coincide con el Excel.
+
+- `node clientes/pruebas/agenda.test.js` recorre el prepedido del vendedor y la agenda: permisos, revisión, validación, cambios, unidad compartida, cancelación y cliente con y sin app.
 
 ## Para una fase 2
 - WhatsApp automático con la API oficial de Meta (número dedicado y plantillas aprobadas). Hoy son botones que arman el mensaje.

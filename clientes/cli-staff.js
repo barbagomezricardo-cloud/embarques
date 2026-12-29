@@ -75,7 +75,7 @@
       '.clis-btn[disabled]{opacity:.5;pointer-events:none}',
       '.clis input,.clis select,.clis textarea{font:inherit;color:var(--t);background:var(--b);border:1.5px solid var(--l);border-radius:9px;padding:8px 10px;min-height:38px;max-width:100%}',
       '.clis textarea{width:100%;min-height:64px}','.clis input:disabled,.clis select:disabled{opacity:.5;background:transparent;border-style:dashed}',
-      '.clis label.c{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--t2)}',
+      '.clis label.c{display:grid;gap:4px;text-align:left;max-width:none;font-size:12.5px;font-weight:700;color:var(--t2)}',
       '.clis-chips{display:flex;gap:6px;flex-wrap:wrap}',
       '.clis-chips button{border:1.5px solid var(--l);background:var(--b);border-radius:99px;padding:6px 11px;font:700 12.5px inherit;font-family:inherit;color:var(--t2);cursor:pointer}',
       '.clis-chips button[aria-pressed=true]{background:var(--t);color:var(--p);border-color:var(--t)}',
@@ -126,6 +126,14 @@
       '.clis-inline .clis-cuerpo{overflow:visible}',
       '.clis table{min-width:0!important}','.clis label{text-transform:none!important;letter-spacing:normal!important}','.clis-inline.oscuro{--p:transparent;--b:rgba(255,255,255,.035);--l:rgba(255,255,255,.12);--l2:rgba(255,255,255,.06)}','.clis-inline.oscuro .clis-tabla th{background:#121a26}',
       '.clis :focus-visible{outline:3px solid #F7B3B6;outline-offset:2px}',
+      '.clis-cita{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px}.clis-cita input,.clis-cita select{width:100%}',
+      '.clis-horas{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.clis-horas button{border:1.5px solid var(--ok);background:var(--oks);color:var(--ok);border-radius:8px;padding:6px 8px;font:700 12.5px inherit;font-family:inherit;cursor:pointer;font-variant-numeric:tabular-nums}.clis-horas button.no{border-color:var(--l);background:var(--l2);color:var(--t3);text-decoration:line-through}.clis-horas button[aria-pressed=true]{background:var(--t);border-color:var(--t);color:var(--p);text-decoration:none}',
+      '.clis-citab{display:grid;gap:8px}','.clis-op{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border:1px solid var(--l);background:var(--b);color:var(--t);border-radius:10px;padding:11px 12px;font:inherit;cursor:pointer}',
+      '.clis-prod{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--l2)}.clis-prod.off{opacity:.5}.clis-cant{display:flex;align-items:center;gap:5px;margin-left:auto}.clis-cant button{width:38px;height:38px;border:1.5px solid var(--l);background:var(--b);color:var(--t);border-radius:9px;font:800 18px inherit;cursor:pointer}.clis-cant input[type=number]{width:74px;text-align:center;font-weight:700}.clis-cant label{display:inline-flex;align-items:center;gap:2px;margin-left:6px;cursor:pointer}.clis-cant input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0}',
+      '.clis-dias{display:grid;grid-template-columns:repeat(7,minmax(62px,1fr));gap:6px;overflow-x:auto;overflow-y:hidden;min-height:84px;padding:7px 2px 2px}.clis-dias button{position:relative;display:grid;justify-items:center;gap:1px;border:1.5px solid var(--l);background:var(--b);color:var(--t);border-radius:12px;padding:7px 4px;font:inherit;cursor:pointer}.clis-dias b{font:900 19px/1.1 "Archivo",system-ui,sans-serif}.clis-dias small{font-size:11px;color:var(--t2);white-space:nowrap}.clis-dias button[aria-pressed=true]{border-color:var(--r);box-shadow:0 0 0 2px var(--rs)}.clis-dias i{position:absolute;top:-6px;right:-2px;background:#E8A020;color:#281E12;border-radius:99px;font:800 11px system-ui;padding:2px 6px}',
+      '.clis-ocup{height:7px;border-radius:9px;background:var(--l2);overflow:hidden}.clis-ocup i{display:block;height:100%;background:var(--ok)}',
+      '.clis-ag{display:flex;gap:12px;align-items:flex-start;padding:10px 0 10px 10px;border-top:1px solid var(--l2);border-left:4px solid var(--ok)}.clis-ag.pre{border-left:4px dashed #E8A020}.clis-ag.aj{border-left-color:var(--l);color:var(--t3)}.clis-ag.can{border-left-color:var(--l);opacity:.55;text-decoration:line-through}.clis-ag .h{width:54px;flex:none;font-variant-numeric:tabular-nums}.clis-ag .h b{display:block;font-size:16px}.clis-ag .h small{font-size:11px;color:var(--t3)}.clis-ag .d{flex:1;min-width:0}',
+      '.clis-avi{padding:10px 0 10px 12px;border-top:1px solid var(--l2);border-left:3px solid transparent}.clis-avi.n{border-left-color:var(--r)}',
       '@media (max-width:640px){.clis-fab span{display:none}.clis-cuerpo{padding:10px}}'
     ].join('\n');
     D.head.appendChild(c);
@@ -199,28 +207,36 @@
   function pendientesDe(bd) {
     if (!bd) return 0; var r = bd.yo.rol, c = bd.cont || {};
     if (r === 'vendedor') return c.enviado || 0;
-    if (r === 'admin') return c.confirmado || 0;
+    if (r === 'admin') return (c.confirmado || 0) + (c.sinCita || 0);
+    if (r === 'programacion' || r === 'progmaster') return c.citas || 0;
     if (r === 'gerencia') return (c.enviado || 0) + (c.confirmado || 0) + (bd.pendientesRegistro || 0) + (bd.mensajesSinLeer || 0);
     return 0;
   }
+  function pintaFab() {
+    var n = pendientesDe(S.bandeja) + ((S.bandeja && S.bandeja.avisosNuevos) || 0);
+    var el = $('.clis-fab .clis-n'); if (el) { el.hidden = !n; el.textContent = n; }
+    var ap = D.getElementById('agendaCount'), k = S.bandeja && S.bandeja.cont && S.bandeja.cont.citas; if (ap) { ap.style.display = k ? '' : 'none'; ap.textContent = k || ''; }   // pestaña del Programador
+  }
+  // Repinta sin estorbar: nunca mientras alguien escribe o tiene abierto un editor de horario
+  function ocupado() { var a = D.activeElement; return !!(a && a.closest && a.closest('.clis-cuerpo') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || $$('[data-cita-ed]').some(function (x) { return x.innerHTML; }); }
   function refrescarBandeja(silencio) {
     if (!S.ses) return Promise.resolve();
     return api('staff', 'bandeja', {}).then(function (bd) {
       S.bandeja = bd; S.yo = bd.yo;
       var q = $('#clis-quien'); if (q && bd.yo && bd.yo.nombre) q.textContent = bd.yo.nombre + ' · ' + ({ vendedor: 'Vendedor', admin: 'Administración', programacion: 'Superusuario', progmaster: 'Master', gerencia: 'Gerencia' }[bd.yo.rol] || '');
-      var n = pendientesDe(bd);
-      var el = $('.clis-fab .clis-n'); if (el) { el.hidden = !n; el.textContent = n; }
-      var cambio = n !== S.ultimoConteo;
-      if (S.ultimoConteo >= 0 && n > S.ultimoConteo) avisar(bd);
-      S.ultimoConteo = n;
+      var n = pendientesDe(bd); pintaFab();
+      var cambio = n !== S.ultimoConteo, ult = (bd.avisos || [])[0], tsA = ult ? ult.ts : 0;
+      if (S.ultAviso != null && tsA > S.ultAviso && ult.nuevo) avisar(bd, ult);
+      else if (S.ultimoConteo >= 0 && n > S.ultimoConteo) avisar(bd);
+      var novedad = cambio || tsA !== S.ultAviso; S.ultimoConteo = n; S.ultAviso = tsA;
       // Con el panel abierto solo se repinta si llegó algo nuevo y nadie está escribiendo.
-      var escribiendo = D.activeElement && D.activeElement.closest && D.activeElement.closest('.clis-cuerpo') && /INPUT|TEXTAREA|SELECT/.test(D.activeElement.tagName);
       if (S.abierto && !silencio) pintar();
-      else if (S.abierto && cambio && S.tab === 'pedidos' && !escribiendo) pintar();
+      else if (S.abierto && novedad && !ocupado()) { if (S.tab === 'agenda') pintarTabs(); if (S.tab === 'pedidos' || S.tab === 'avisos') pintar(); }
+      if (S.abierto && silencio && S.tab === 'agenda' && S.agPintada && !ocupado()) { var ca = $('#clis-cuerpo'); if (ca) vAgenda(ca, true); }
     }).catch(function () {});
   }
-  function avisar(bd) {
-    var r = bd.yo.rol, msg = r === 'vendedor' ? 'Tienes un prepedido nuevo por confirmar' : (r === 'admin' ? 'Hay un pedido confirmado por fincar en Odoo' : 'Hay movimiento nuevo de clientes');
+  function avisar(bd, av) {
+    var r = bd.yo.rol, msg = av ? av.t + ' — ' + av.c : r === 'vendedor' ? 'Tienes un prepedido nuevo por confirmar' : (r === 'admin' ? 'Hay un pedido por revisar' : 'Hay movimiento nuevo de clientes');
     toast('🔔 ' + msg);
     try { var a = new (W.AudioContext || W.webkitAudioContext)(); var o = a.createOscillator(); var g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(a.destination); o.start(); setTimeout(function () { o.stop(); a.close(); }, 220); } catch (e) {}
     try { if ('Notification' in W && Notification.permission === 'granted' && D.hidden) new Notification('Los 19 Hermanos · Clientes', { body: msg, icon: BASE + 'img/icono-192.png' }); } catch (e) {}
@@ -234,7 +250,7 @@
     v.onclick = function (e) { if (e.target === v && !PAGINA) cerrar(); };
     D.body.appendChild(v);
     $('#clis-cerrar').onclick = cerrar;
-    $('#clis-salir').onclick = function () { if (!confirm('¿Cerrar tu sesión del módulo Clientes en este equipo?')) return; S.ses = null; S.bandeja = null; S.filtro = null; S.tab = 'pedidos'; S.ultimoConteo = -1; lss(LS_SES, null); pintar(); };
+    $('#clis-salir').onclick = function () { if (!confirm('¿Cerrar tu sesión del módulo Clientes en este equipo?')) return; S.ses = null; S.bandeja = null; S.nv = null; S.nvD = null; S.yo = null; S.ultAviso = null; S.filtro = null; S.tab = 'pedidos'; S.ultimoConteo = -1; lss(LS_SES, null); pintar(); };
     D.addEventListener('keydown', escTecla);
     try { if ('Notification' in W && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
     pintar();
@@ -245,8 +261,9 @@
     var t = [['pedidos', 'Pedidos']];
     if (rol === 'gerencia') t.push(['registros', 'Registros'], ['mensajes', 'Mensajes']);   // datos de clientes y altas: solo Gerencia
     if (rol === 'programacion' || rol === 'gerencia') t.push(['fletes', 'Fletes y precios']);
-    if (rol === 'programacion' || rol === 'progmaster') t = [['fletes', 'Fletes y precios'], ['pedidos', 'Pedidos']];
-    t.splice(1, 0, ['productos', 'Productos']);
+    if (rol === 'programacion' || rol === 'progmaster') t = [['pedidos', 'Pedidos'], ['fletes', 'Fletes y precios']];
+    t.splice(1, 0, ['agenda', '📅 Agenda'], ['avisos', '🔔 Avisos'], ['productos', 'Productos']);
+    if (rol === 'vendedor' || rol === 'admin' || rol === 'gerencia') t.unshift(['nuevo', '＋ Levantar prepedido']);
     t.push(['accesos', '🔑 Accesos']);
     return t;
   }
@@ -255,35 +272,42 @@
     var tabs = $('#clis-tabs');
     if (!S.ses) { $('#clis-quien').textContent = 'Acceso del personal'; tabs.innerHTML = ''; formLogin(cuerpo, function () { S.filtro = null; S.bandeja = null; S.ultimoConteo = -1; refrescarBandeja(true).then(pintar); }); return; }
     var yo = Object.assign({}, S.ses.yo || {}, S.yo || {}); $('#clis-quien').textContent = (yo.nombre || yo.u) + ' · ' + ({ vendedor: 'Vendedor', admin: 'Administración', programacion: 'Superusuario', progmaster: 'Master', gerencia: 'Gerencia' }[yo.rol] || '');
-    var T = tabsDe(yo.rol); if (!T.some(function (x) { return x[0] === S.tab; })) S.tab = T[0][0];
+    var T = tabsDe(yo.rol); if (!T.some(function (x) { return x[0] === S.tab; })) S.tab = 'pedidos';
+    pintarTabs();
+    if (!S.bandeja) { cuerpo.innerHTML = '<div class="clis-mut">Cargando…</div>'; refrescarBandeja(true).then(function () { pintarTabs(); pintarCuerpo(); }); return; }
+    pintarCuerpo();
+  }
+  function pintarTabs() {
+    var tabs = $('#clis-tabs'); if (!tabs || !S.ses) return;
+    var yo = Object.assign({}, S.ses.yo || {}, S.yo || {}), T = tabsDe(yo.rol);
     var bd = S.bandeja || {};
     tabs.innerHTML = T.map(function (x) {
-      var n = x[0] === 'pedidos' ? pendientesDe(Object.assign({}, bd, { pendientesRegistro: 0, mensajesSinLeer: 0 })) : x[0] === 'registros' ? (bd.pendientesRegistro || 0) : x[0] === 'mensajes' ? (bd.mensajesSinLeer || 0) : 0;
+      var n = x[0] === 'pedidos' ? pendientesDe(Object.assign({}, bd, { pendientesRegistro: 0, mensajesSinLeer: 0 })) : x[0] === 'registros' ? (bd.pendientesRegistro || 0) : x[0] === 'mensajes' ? (bd.mensajesSinLeer || 0) : x[0] === 'avisos' ? (bd.avisosNuevos || 0) : x[0] === 'agenda' && esEmb(yo.rol) ? ((bd.cont || {}).citas || 0) : 0;
       return '<button role="tab" aria-selected="' + (S.tab === x[0]) + '" data-t="' + x[0] + '">' + x[1] + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
     }).join('');
     $$('button', tabs).forEach(function (b) { b.onclick = function () { S.tab = b.dataset.t; pintar(); }; });
-    if (!S.bandeja) { cuerpo.innerHTML = '<div class="clis-mut">Cargando…</div>'; refrescarBandeja(true).then(pintarCuerpo); return; }
-    pintarCuerpo();
   }
   function pintarCuerpo() {
     var c = $('#clis-cuerpo'); if (!c || !S.ses) return;
-    var f = { pedidos: vPedidos, productos: vProductos, registros: vRegistros, mensajes: vMensajes, fletes: vFletes, accesos: vAccesos }[S.tab] || vPedidos;
-    f(c);
+    if (!S.bandeja) { c.innerHTML = '<div class="clis-aviso r">Sin conexión con el servidor. Vuelve a intentarlo.</div><button class="clis-btn sec" id="clis-re">Reintentar</button>'; $('#clis-re', c).onclick = pintar; return; }
+    S.agPintada = S.tab === 'agenda';
+    var f = { nuevo: vNuevo, agenda: vAgenda, avisos: vAvisos, pedidos: vPedidos, productos: vProductos, registros: vRegistros, mensajes: vMensajes, fletes: vFletes, accesos: vAccesos }[S.tab] || vPedidos;
+    f(c); c.scrollTop = 0;
   }
 
   /* ================= PEDIDOS ================= */
-  var FILTROS = [['enviado', 'Por confirmar'], ['confirmado', 'Por fincar en Odoo'], ['fincado', 'Fincados · en carga'], ['liberado', 'Liberados · en facturación'], ['cerrados', 'Cerrados']];
+  var FILTROS = [['enviado', 'Por confirmar'], ['confirmado', 'Por revisar y registrar en Odoo'], ['fincado', 'Fincados · en carga'], ['liberado', 'Liberados · en facturación'], ['cerrados', 'Cerrados']];
   function vPedidos(c) {
     var bd = S.bandeja, rol = bd.yo.rol, peds = bd.pedidos || [];
     if (!S.filtro) S.filtro = rol === 'admin' ? 'confirmado' : (rol === 'programacion' ? 'fincado' : 'enviado');
     var cuenta = function (k) { return peds.filter(function (p) { return k === 'cerrados' ? ['facturado', 'rechazado', 'cancelado'].indexOf(p.estado) >= 0 : p.estado === k; }).length; };
     var COL = { enviado: '#E8A020', confirmado: '#1F4E8C', fincado: '#1D7A45', liberado: '#DE0A14', cerrados: '#8C8178' };
-    var SUB = { enviado: 'el vendedor llama al cliente', confirmado: 'Administración lo captura', fincado: 'esperando a Cargadores', liberado: 'se cierra al facturarse', cerrados: 'facturados o cancelados' };
+    var SUB = { enviado: 'el vendedor llama al cliente', confirmado: 'autorizados por el vendedor', fincado: 'esperando a Cargadores', liberado: 'se cierra al facturarse', cerrados: 'facturados o cancelados' };
     var h = '<div class="clis-barra"><h3>Prepedidos de clientes</h3><span class="clis-mini">Actualizado ' + fh(bd.ts) + ' · <button class="clis-btn ghost" id="clis-act" style="display:inline;min-height:0;padding:0">Actualizar</button></span></div>' +
       '<div class="clis-kpis" role="group" aria-label="Filtrar por etapa">' + FILTROS.map(function (x) { var n = cuenta(x[0]); return '<button class="clis-kpi' + (n ? '' : ' cero') + '" style="--c:' + COL[x[0]] + '" data-f="' + x[0] + '" aria-pressed="' + (S.filtro === x[0]) + '"><b>' + n + '</b><span>' + x[1] + '</span><small>' + SUB[x[0]] + '</small></button>'; }).join('') + '</div>';
     if (DEMO && rol !== 'vendedor') h += '<div class="clis-aviso i">Demostración: en «Fincados» puedes simular que Cargadores finaliza la unidad, y en «Liberados» que ventas publica la facturación.</div>';
     var lista = peds.filter(function (p) { return S.filtro === 'cerrados' ? ['facturado', 'rechazado', 'cancelado'].indexOf(p.estado) >= 0 : p.estado === S.filtro; });
-    if (!lista.length) h += '<div class="clis-card" style="text-align:center;padding:28px 16px"><img src="' + BASE + 'img/logo-petfood.png" alt="" style="width:64px;margin:0 auto;opacity:.9"><div style="font-weight:700">Sin prepedidos en «' + (FILTROS.filter(function (x) { return x[0] === S.filtro; })[0] || ['', ''])[1] + '»</div><div class="clis-mini">Cuando un cliente envíe un prepedido desde su app aparecerá aquí y en el botón «Clientes» de la app de su vendedor.</div></div>';
+    if (!lista.length) h += '<div class="clis-card" style="text-align:center;padding:28px 16px"><img src="' + BASE + 'img/logo-petfood.png" alt="" style="width:64px;margin:0 auto;opacity:.9"><div style="font-weight:700">Sin prepedidos en «' + (FILTROS.filter(function (x) { return x[0] === S.filtro; })[0] || ['', ''])[1] + '»</div><div class="clis-mini">Aquí aparecen los que envían los clientes desde su app y los que levanta su vendedor.</div></div>';
     lista.forEach(function (p) { h += tarjetaPedido(p, rol); });
     c.innerHTML = h;
     $$('[data-f]', c).forEach(function (b) { b.onclick = function () { S.filtro = b.dataset.f; vPedidos(c); }; });
@@ -293,8 +317,9 @@
   function tarjetaPedido(p, rol) {
     var orden = ['enviado', 'confirmado', 'fincado', 'liberado', 'facturado']; var i = orden.indexOf(p.estado);
     var et = { enviado: 'Por confirmar', confirmado: 'Confirmado', fincado: 'Fincado en Odoo', liberado: 'Liberado', facturado: 'Facturado', rechazado: 'Rechazado', cancelado: 'Cancelado por cliente' }[p.estado];
-    var editable = p.estado === 'enviado' && (rol === 'vendedor' || rol === 'admin' || rol === 'gerencia');
-    var h = '<article class="clis-card" data-id="' + p.id + '"><div class="clis-entre"><div><h4>' + esc(p.folio) + ' · ' + esc(p.skanName || p.razonSocial) + '</h4><div class="clis-mini">' + fh(p.creado) + ' · ' + esc(p.contacto) + ' · ' + esc(p.vendedorNombre || '') + '</div></div><span class="clis-badge clis-b-' + p.estado + '">' + et + '</span></div>';
+    var revisa = p.estado === 'confirmado' && esVentas(rol);   // Ventas corrige sacos y factura antes de registrarlo
+    var editable = revisa || (p.estado === 'enviado' && (rol === 'vendedor' || rol === 'admin' || rol === 'gerencia'));
+    var h = '<article class="clis-card" data-id="' + p.id + '"><div class="clis-entre"><div><h4>' + esc(p.folio) + ' · ' + esc(p.skanName || p.razonSocial) + '</h4><div class="clis-mini">' + fh(p.creado) + (p.contacto ? ' · ' + esc(p.contacto) : '') + ' · ' + esc(p.vendedorNombre || '') + (p.origen === 'vendedor' ? ' · <b>📝 levantado por su vendedor</b>' : ' · 📱 desde la app del cliente') + '</div>' + (p.clienteNuevo ? '<div class="clis-mini" style="color:var(--w);font-weight:700">⭐ Cliente nuevo: dalo de alta en Odoo antes de registrar el pedido</div>' : '') + '</div><span class="clis-badge clis-b-' + p.estado + '">' + et + '</span></div>';
     if (i >= 0) h += '<div class="clis-linea">' + orden.map(function (x, k) { return '<i class="' + (k <= i ? (p.estado === 'facturado' ? 'fin' : 'on') : '') + '"></i>'; }).join('') + '</div>';
     h += '<div class="clis-fila clis-mini"><b style="color:var(--t)">' + esc(p.entregaLabel || (p.modalidad === 'recoge' ? 'Recoge en planta' : 'Entrega')) + '</b>' + (p.negocio && p.negocio.lat ? ' · <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + p.negocio.lat + ',' + p.negocio.lng + '">ver ubicación</a>' : '') + (p.negocio && p.negocio.dir ? ' · ' + esc(p.negocio.dir) : '') + '</div>';
     h += '<div class="clis-items">' + p.items.map(function (it) {
@@ -303,7 +328,7 @@
       var badge = conF && !editable ? '<span class="clis-badge ' + (it.conFactura ? 'clis-b-confirmado' : 'clis-b-cancelado') + '" style="font-size:11px;white-space:nowrap">' + (it.conFactura ? '🧾 Con factura' : 'Sin factura') + '</span>' : '';
       return '<div class="clis-entre"><span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px">' + chk + (editable ? '<input type="number" min="0" data-q="' + esc(it.code) + '" value="' + it.piezas + '" aria-label="Sacos de ' + esc(it.nombre) + '"> × ' : fmt(it.piezas) + ' × ') + esc(it.nombre) + '</span><span class="clis-fila">' + badge + (it.conIva ? '<span class="clis-mini">' + money(it.conIva) + ' c/u</span>' : '') + '</span></div>';
     }).join('') + (p.reqFactura ? '<div class="clis-mini"><b style="color:var(--t)">Factura: ' + ({ todo: 'todo el pedido', parcial: 'solo los productos con 🧾', no: 'el cliente no requiere factura' }[p.reqFactura] || '') + '</b>' + (editable ? ' · ☑️🧾 = lleva factura; ajústalo si el cliente te dice otra cosa' : '') + '</div>' : '') + '<div class="clis-entre"><b>' + fmt(p.items.reduce(function (a, x) { return a + x.piezas; }, 0)) + ' sacos · ' + fTon(p.ton != null ? p.ton : tonDe(p.items)) + '</b>' + (p.totales ? '<b>' + money(p.totales.total) + ' con IVA</b>' : '') + '</div></div>';
-    if (p.ajustado) h += '<div class="clis-aviso w">Cantidades ajustadas al confirmar (original: ' + (p.itemsOriginal || []).map(function (x) { return x.piezas + ' ' + x.nombre; }).join(', ') + ').</div>';
+    if (p.ajustado) h += '<div class="clis-aviso w">Cantidades ajustadas (original: ' + (p.itemsOriginal || []).map(function (x) { return x.piezas + ' ' + x.nombre; }).join(', ') + ').</div>';
     if (p.nota) h += '<div class="clis-aviso i"><b>Nota del cliente:</b> ' + esc(p.nota) + '</div>';
     if (p.notaVendedor) h += '<div class="clis-mini"><b>Nota del vendedor:</b> ' + esc(p.notaVendedor) + '</div>';
     if (p.confirmadoPor) h += '<div class="clis-mini">Confirmado por ' + esc(p.confirmadoPor) + ' · ' + fh(p.confirmadoTs) + '</div>';
@@ -311,35 +336,49 @@
     if (p.remHist && p.remHist.length) h += '<div class="clis-mini">Cambios de número: ' + p.remHist.map(function (r) { return esc(r.de) + ' → ' + esc(r.a) + ' (' + esc(r.motivo) + ', ' + esc(r.por) + ')'; }).join('; ') + '</div>';
     if (p.liberacion) h += '<div class="clis-aviso o"><b>Liberado ' + esc((p.liberacion.fecha || '').split('-').reverse().join('/')) + ' ' + esc(p.liberacion.hora || '') + '</b>' + (p.liberacion.unidad ? ' · ' + esc(p.liberacion.unidad) : '') + (p.liberacion.ton ? ' · <b>' + fTon(p.liberacion.ton) + ' cargadas</b>' : '') + ' · ' + (p.liberacion.origen === 'cargadores' ? 'por Cargadores' : 'manual') + '<br>' + (p.liberacion.lotes || []).map(function (l) { return esc(l.prod) + ' · lote ' + esc(l.lote) + ' · ' + l.sacos + ' sacos'; }).join('<br>') + '</div>';
     if (p.motivo) h += '<div class="clis-aviso r"><b>Motivo:</b> ' + esc(p.motivo) + '</div>';
+    if (!revisa) h += bloqueCita(p, rol);
     // contacto
     var tel = p.telContacto || p.tel;
     if (tel) h += '<div class="clis-fila"><a class="clis-btn sec" href="tel:' + esc(tel) + '">📞 ' + esc(tel) + '</a><a class="clis-btn wa" target="_blank" rel="noopener" href="' + wa(tel, 'Hola ' + (p.contacto || '').split(' ')[0] + ', te llamo de Los 19 Hermanos por tu prepedido ' + p.folio + '.') + '">WhatsApp al cliente</a></div>';
     // acciones
     var deOtro = p.vk && rol !== 'vendedor';   // con vendedor asignado, solo él confirma (él llamó al cliente)
-    if (editable) h += '<input data-nota placeholder="Nota interna (opcional)" style="width:100%"><div class="clis-fila">' + (deOtro ? '<span class="clis-mini">Lo confirma su vendedor: <b>' + esc(p.vendedorNombre || p.vk) + '</b></span>' : '<button class="clis-btn ok" data-acc="confirmar">✓ Ya lo validé por teléfono · Confirmar</button>') + '<button class="clis-btn sec" data-acc="rechazar">Rechazar</button></div>';
+    if (p.estado === 'enviado' && rol === 'vendedor') h += '<details class="clis-citab" data-cita-det><summary style="cursor:pointer;font-weight:700">📅 Sugerir día y hora de carga (opcional)</summary><div data-cita-sel style="margin-top:8px"></div></details>';
+    if (editable && !revisa) h += '<input data-nota placeholder="Nota interna (opcional)" style="width:100%"><div class="clis-fila">' + (deOtro ? '<span class="clis-mini">Lo confirma su vendedor: <b>' + esc(p.vendedorNombre || p.vk) + '</b></span>' : '<button class="clis-btn ok" data-acc="confirmar">✓ Ya lo validé por teléfono · Confirmar</button>') + '<button class="clis-btn sec" data-acc="rechazar">Rechazar</button></div>';
     if (p.estado === 'confirmado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><button class="clis-btn sec" data-acc="copiarOdoo">📋 Copiar datos para Odoo</button><span class="clis-mini">Cliente, códigos de producto, sacos, toneladas y entrega, listos para capturar.</span></div>';
-    if (p.estado === 'confirmado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><input data-rem placeholder="No. de pedido / remisión en Odoo" style="flex:1;min-width:200px"><button class="clis-btn ok" data-acc="fincar">Ya lo fincamos en Odoo</button><button class="clis-btn sec" data-acc="rechazar">Cancelar</button></div><div class="clis-mini">Usa el mismo número que Programación capture en el embarque: con él la app reconoce la salida de Cargadores y avisa al cliente.</div>';
+    if (revisa) h += '<div class="clis-citab"><h4>📅 Horario de carga</h4>' + (p.cita ? '<div class="clis-mini">Sugerido por ' + esc(p.cita.por) + ': <b style="color:var(--t)">' + citaTx(p.cita) + '</b>. Muévelo si hace falta; Embarques lo confirma.</div>' : '<div class="clis-mini">Elige el horario; Embarques lo confirma.</div>') + '<div data-cita-sel></div></div>';
+    if (p.estado === 'confirmado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><input data-rem placeholder="No. de pedido / remisión en Odoo" style="flex:1;min-width:200px"><button class="clis-btn ok" data-acc="fincar">✓ Registrado en Odoo · Enviar a Embarques</button><button class="clis-btn sec" data-acc="rechazar">Cancelar</button></div><div class="clis-mini">Con ese número la app crea la carga en el Programador cuando Embarques la valide y reconoce la salida de Cargadores.</div>';
+    if (p.estado === 'confirmado' && rol === 'vendedor' && p.origen === 'vendedor') h += '<div class="clis-fila"><button class="clis-btn sec" data-acc="rechazar">Cancelar este prepedido</button></div>';
     if (p.estado === 'confirmado' && rol === 'vendedor') h += '<a class="clis-btn wa" target="_blank" rel="noopener" href="' + wa(S.bandeja.waAdmin, 'Confirmé el prepedido ' + p.folio + ' de ' + (p.skanName || '') + ' (' + p.items.map(function (x) { return x.piezas + ' ' + x.nombre; }).join(', ') + '). ¿Me ayudan a fincarlo en Odoo?') + '">Avisar a Administración por WhatsApp</a>';
     if (p.estado === 'fincado' && (rol === 'admin' || rol === 'gerencia' || rol === 'programacion')) h += '<div class="clis-fila"><span class="clis-mini" style="flex:1">Se libera solo cuando Cargadores finaliza la unidad con el pedido <b>' + esc(p.remision) + '</b>.</span><button class="clis-btn sec" data-acc="liberar">Liberar manualmente</button>' + (DEMO ? '<button class="clis-btn" data-acc="simCarga">Simular Cargadores</button>' : '') + '</div>';
     if (p.estado === 'liberado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><span class="clis-mini" style="flex:1">Se marca facturado solo cuando ventas publica la facturación que lo incluye.</span><button class="clis-btn sec" data-acc="facturado">Marcar facturado</button>' + (DEMO ? '<button class="clis-btn" data-acc="simFact">Simular facturación</button>' : '') + '</div>';
     return h + '</article>';
   }
   function enlazarPedidos(c) {
+    var buscaP = function (el) { var id = el.closest('[data-id]').dataset.id; return (S.bandeja.pedidos || []).filter(function (x) { return x.id === id; })[0]; };
+    $$('[data-cita-sel]', c).forEach(function (x) {   // selector de horario dentro de la tarjeta (se arma al verse, para no pedir la agenda de más)
+      var p = buscaP(x), v = x._cita = Object.assign({ fecha: '', hora: '', tipo: '' }, p.cita ? { fecha: p.cita.fecha, hora: p.cita.hora, tipo: p.cita.tipo } : {}), det = x.closest('details');
+      if (det) det.addEventListener('toggle', function () { if (det.open && !x.innerHTML) selectorCita(x, v, { sugiere: true, pedido: p }); }); else selectorCita(x, v, { pedido: p });
+    });
+    var itemsDe = function (card) { return $$('[data-q]', card).map(function (i) { var x = { code: i.dataset.q, piezas: Number(i.value) || 0 }; var f = $('[data-fac="' + i.dataset.q + '"]', card); if (f) x.conFactura = !!f.checked; return x; }); };
+    var citaDe = function (card) { var x = $('[data-cita-sel]', card); return x && x._cita && (x._cita.fecha || x._cita.hora) && x.innerHTML ? x._cita : null; };
     $$('[data-acc]', c).forEach(function (b) {
       b.onclick = function () {
         var card = b.closest('[data-id]'), id = card.dataset.id, acc = b.dataset.acc;
         var p = (S.bandeja.pedidos || []).filter(function (x) { return x.id === id; })[0];
-        var hecho = function (t) { toast(t); return refrescarBandeja(true).then(pintarCuerpo); };
+        var hecho = function (t) { toast(t); return refrescarBandeja(true).then(function () { pintarTabs(); if (S.tab === 'agenda') vAgenda($('#clis-cuerpo'), true); else pintarCuerpo(); }); };
         var falla = function (e) { b.disabled = false; toast(e.error || 'No se pudo', true); };
         if (acc === 'confirmar') {
-          var items = $$('[data-q]', card).map(function (i) { var x = { code: i.dataset.q, piezas: Number(i.value) || 0 }; var f = $('[data-fac="' + i.dataset.q + '"]', card); if (f) x.conFactura = !!f.checked; return x; });
-          b.disabled = true; api('staff', 'confirmar', { id: id, items: items, notaInterna: ($('[data-nota]', card) || {}).value || '' }).then(function () { return hecho('Confirmado. Administración ya lo ve para fincarlo.'); }).catch(falla);
+          var items = itemsDe(card);
+          b.disabled = true; api('staff', 'confirmar', { id: id, items: items, notaInterna: ($('[data-nota]', card) || {}).value || '', cita: citaDe(card) }).then(function () { return hecho('Confirmado. Administración ya lo ve para fincarlo.'); }).catch(falla);
         } else if (acc === 'rechazar') {
-          var m = prompt('Motivo (lo verá el cliente):'); if (!m) return;
+          var m = prompt(p.origen === 'vendedor' && p.estado === 'confirmado' ? 'Motivo de la cancelación:' : 'Motivo (lo verá el cliente):'); if (!m) return;
           b.disabled = true; api('staff', 'rechazar', { id: id, motivo: m }).then(function () { return hecho('Prepedido rechazado'); }).catch(falla);
         } else if (acc === 'fincar') {
           var r = ($('[data-rem]', card).value || '').trim(); if (!r) { toast('Escribe el número de Odoo', true); return; }
-          b.disabled = true; api('staff', 'fincar', { id: id, remision: r }).then(function () { return hecho('Fincado con ' + r); }).catch(falla);
+          var ci = citaDe(card); if (!ci || !ci.fecha || !ci.hora) { toast('Elige el día y la hora de carga', true); return; }
+          b.disabled = true; api('staff', 'fincar', { id: id, remision: r, items: itemsDe(card), cita: ci }).then(function () { return hecho('Registrado con ' + r + '. Embarques ya lo ve para validarlo.'); }).catch(falla);
+        } else if (acc === 'citaVal' || acc === 'citaMov') {
+          editorCita(p, $('[data-cita-ed]', card), acc === 'citaVal', hecho);
         } else if (acc === 'remision') {
           var n = prompt('Número correcto de pedido / remisión en Odoo:', p.remision || ''); if (!n) return;
           var mo = prompt('¿Por qué cambió el número?'); if (!mo) return;
@@ -367,6 +406,200 @@
         }
       };
     });
+  }
+
+  /* ================= AGENDA: utilidades ================= */
+  var DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function fIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fMas(f, n) { var d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return fIso(d); }
+  function fTx(f) { if (!f) return ''; var d = new Date(f + 'T12:00:00'); return DIAS[d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()]; }
+  function hMin(h) { var m = /^(\d\d?):(\d\d)/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; }
+  function hTx(m) { return ('0' + Math.floor(m / 60) % 24).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  function citaTx(c) { return c ? fTx(c.fecha) + ' · ' + c.hora + ' h' : ''; }
+  function idNuevo() { var a = ''; try { var u = new Uint8Array(12); crypto.getRandomValues(u); a = Array.prototype.map.call(u, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); } catch (e) { a = Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + 'x'; } return a.slice(0, 24); }
+  function durDe(P, tipo) { return ((P.limites || {})[tipo] || 45) + (P.maniobra || 0); }
+  function esEmb(rol) { return rol === 'programacion' || rol === 'progmaster' || rol === 'gerencia'; }
+  function esVentas(rol) { return rol === 'admin' || rol === 'gerencia'; }
+  // Unidades que se enciman con ese horario (sin contar el propio pedido)
+  function encimadas(lista, P, hora, tipo, menos) {
+    var a = hMin(hora), b = a + durDe(P, tipo); if (a == null) return [];
+    return (lista || []).filter(function (x) { if (!x.h || x.est === 'cancelado' || (menos && (x.k === 'p_' + menos.id || (menos.cita && x.k === menos.cita.emb)))) return false; var i = hMin(x.h); return i < b && i + durDe(P, x.tipo) > a; });
+  }
+  function traerAgenda(desde, dias) { return api('staff', 'agenda', { desde: desde, dias: dias }); }
+
+  /* Selector de día + hora + unidad con disponibilidad. v = {fecha,hora,tipo}; se modifica en el lugar */
+  function selectorCita(cont, v, op) {
+    op = op || {}; var P = null, L = [], turno = 0;
+    cont.innerHTML = '<div class="clis-cita"><label class="c">Día<input type="date" data-cf value="' + esc(v.fecha || '') + '"></label><label class="c">Hora de llegada<input type="time" step="300" data-ch value="' + esc(v.hora || '') + '"></label><label class="c">Unidad<select data-ct><option value="">Por definir</option></select></label>' + (op.anden ? '<label class="c">Andén<input data-ca value="' + esc(v.anden || '') + '" placeholder="Opcional" maxlength="20"></label>' : '') + '</div><div data-cd class="clis-mini">Cargando horarios…</div>';
+    var f = $('[data-cf]', cont), h = $('[data-ch]', cont), t = $('[data-ct]', cont), d = $('[data-cd]', cont), an = $('[data-ca]', cont);
+    function pinta() {
+      if (!P) return;
+      if (!v.fecha) { d.innerHTML = '<span class="clis-mini">Elige el día para ver los horarios disponibles.</span>'; return; }
+      var ini = hMin(P.ini), fin = hMin(P.fin), hoy = v.fecha === P.hoy, ya = new Date(), min = hoy ? ya.getHours() * 60 + ya.getMinutes() : -1, ch = '';
+      for (var m = ini; m < fin; m += 30) { if (m < min) continue; var n = encimadas(L, P, hTx(m), v.tipo, op.pedido).length, lleno = n >= P.andenes || m + durDe(P, v.tipo) > fin + (P.maniobra || 0); ch += '<button type="button" data-hh="' + hTx(m) + '" class="' + (lleno ? 'no' : '') + '" aria-pressed="' + (v.hora === hTx(m)) + '" title="' + (lleno ? 'Ocupado o fuera de horario' : 'Disponible') + '">' + hTx(m) + '</button>'; }
+      var av = '';
+      if (v.hora) {
+        var e = encimadas(L, P, v.hora, v.tipo, op.pedido), hm = hMin(v.hora);
+        if (hm < ini || hm + durDe(P, v.tipo) > fin + (P.maniobra || 0)) av = '<div class="clis-aviso w">Queda fuera del horario de embarques (' + P.ini + ' a ' + P.fin + '): sería tiempo extra.</div>';
+        else if (e.length >= P.andenes) av = '<div class="clis-aviso w">Se encima con ' + e.slice(0, 3).map(function (x) { return x.h + ' ' + (x.ajeno ? 'otra unidad' : esc(x.cli || 'otra unidad')) + (x.t === 'pre' ? ' (por validar)' : ''); }).join(', ') + '. ' + (op.sugiere ? 'Puedes sugerirlo; Ventas y Embarques lo acomodan.' : 'Revisa si cabe antes de guardar.') + '</div>';
+        else av = '<div class="clis-aviso o">✓ Horario disponible: ' + fTx(v.fecha) + ', ' + v.hora + ' h.</div>';
+      }
+      d.innerHTML = '<div class="clis-horas">' + (ch || '<span class="clis-mini">Hoy ya no quedan horarios. Elige otro día.</span>') + '</div>' + av;
+      $$('[data-hh]', d).forEach(function (b) { b.onclick = function () { v.hora = b.dataset.hh; h.value = v.hora; pinta(); }; });
+    }
+    function carga() {
+      if (!v.fecha) { if (!P) traerAgenda(null, 1).then(lista); else pinta(); return; }
+      var k = ++turno; traerAgenda(v.fecha, 1).then(function (r) { if (k === turno) lista(r); }).catch(function (e) { if (k === turno) d.innerHTML = '<div class="clis-aviso r">' + esc(e.error || 'No se pudo consultar la agenda') + '</div>'; });
+    }
+    function lista(r) {
+      if (!P) { t.innerHTML = '<option value="">Por definir</option>' + Object.keys(r.params.limites).map(function (x) { return '<option' + (x === v.tipo ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); f.min = r.params.hoy; if (v.tipo && t.value !== v.tipo) { var o = D.createElement('option'); o.textContent = v.tipo; t.appendChild(o); t.value = v.tipo; } }
+      P = r.params; L = r.dias[v.fecha] || []; pinta();
+    }
+    f.onchange = function () { v.fecha = f.value; L = []; carga(); }; h.onchange = function () { v.hora = h.value; pinta(); }; t.onchange = function () { v.tipo = t.value; pinta(); }; if (an) an.oninput = function () { v.anden = an.value; };
+    carga();
+  }
+
+  /* Bloque de horario dentro de la tarjeta de un pedido */
+  function bloqueCita(p, rol) {
+    if (['confirmado', 'fincado', 'enviado'].indexOf(p.estado) < 0) return '';
+    var c = p.cita, h = '<div class="clis-citab">';
+    if (c) {
+      var et = c.estado === 'validada' ? (c.prop ? ['w', '🔁 Piden cambiarlo a ' + citaTx(c.prop) + ' (' + esc(c.prop.por) + (c.prop.nota ? ': ' + esc(c.prop.nota) : '') + '). Falta que Embarques lo acepte; mientras sigue ' + citaTx(c) + '.'] : ['o', '✓ Carga confirmada por Embarques: <b>' + citaTx(c) + '</b>' + (c.tipo ? ' · ' + esc(c.tipo) : '') + (c.anden ? ' · andén ' + esc(c.anden) : '')])
+        : c.estado === 'propuesta' ? ['i', '📅 Horario acomodado por Ventas: <b>' + citaTx(c) + '</b>' + (c.tipo ? ' · ' + esc(c.tipo) : '') + '. Falta que Embarques lo valide.'] : ['w', '📅 Sugerido por ' + esc(c.por) + ': <b>' + citaTx(c) + '</b>' + (c.tipo ? ' · ' + esc(c.tipo) : '') + '. Ventas lo revisa.'];
+      h += '<div class="clis-aviso ' + et[0] + '">' + et[1] + '</div>';
+    } else if (p.estado === 'fincado') h += '<div class="clis-aviso w">Este pedido no tiene horario de carga.</div>';
+    var pend = p.estado === 'fincado' && c && (c.estado !== 'validada' || c.prop);
+    var b = [];
+    if (p.estado === 'fincado' && esEmb(rol)) b.push('<button class="clis-btn' + (pend ? ' ok' : ' sec') + '" data-acc="citaVal">' + (pend ? '✓ Validar o cambiar horario' : c ? 'Cambiar horario' : '📅 Programar carga') + '</button>');
+    else if (p.estado !== 'enviado' && (rol === 'vendedor' ? !(c && c.estado === 'propuesta') : rol === 'admin' && p.estado === 'fincado')) b.push('<button class="clis-btn sec" data-acc="citaMov">' + (c && c.estado === 'validada' ? '🔁 Pedir cambio de horario' : c ? 'Mover horario' : '📅 Sugerir horario') + '</button>');
+    if (c && c.estado === 'validada' && rol !== 'vendedor') b.push('<a class="clis-btn ghost" target="_blank" rel="noopener" href="' + esc(ligaGoogle(p)) + '">Copiar a Google Calendar</a>');
+    return h + (b.length ? '<div class="clis-fila">' + b.join('') + '</div>' : '') + '<div data-cita-ed></div></div>';
+  }
+  function ligaGoogle(p) {
+    var c = p.cita, i = hMin(c.hora), f = c.fecha.replace(/-/g, ''), fin = Math.min(i + 60, 1439), z = function (m) { return f + 'T' + hTx(m).replace(':', '') + '00'; };
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=America/Mexico_City&text=' + encodeURIComponent((p.remision || p.folio) + ' · ' + (p.skanName || '') + (c.tipo ? ' · ' + c.tipo : '')) + '&dates=' + z(i) + '/' + z(fin) + '&details=' + encodeURIComponent(p.items.map(function (x) { return x.piezas + ' × ' + x.nombre; }).join('\n') + '\n' + fTon(p.ton != null ? p.ton : tonDe(p.items)) + '\n' + (p.entregaLabel || '') + (p.notaVendedor ? '\n' + p.notaVendedor : ''));
+  }
+  function editorCita(p, box, valida, listo) {
+    if (box.innerHTML) { box.innerHTML = ''; return; }
+    var c = (p.cita && p.cita.prop) || p.cita || {}, v = { fecha: c.fecha || '', hora: c.hora || '', tipo: c.tipo || '', anden: (p.cita && p.cita.anden) || '' }, junta = valida && !(p.cita && p.cita.emb);
+    box.innerHTML = '<div class="clis-card" style="background:var(--p)"><div data-sel></div>' + (junta ? '<label class="c">¿Va en una unidad ya programada?<select data-junta><option value="">No, es una unidad nueva</option></select></label>' : '') + '<input data-cn placeholder="Comentario (opcional)" maxlength="160" style="width:100%"><div class="clis-fila"><button class="clis-btn ok" data-si>' + (valida ? '✓ Validar y programar' : p.cita && p.cita.estado === 'validada' ? 'Enviar a Embarques' : 'Guardar horario') + '</button>' + (valida && p.cita && p.cita.estado === 'validada' && p.cita.prop ? '<button class="clis-btn sec" data-igual>Dejarlo como estaba</button>' : '') + '<button class="clis-btn ghost" data-no>Cerrar</button></div></div>';
+    selectorCita($('[data-sel]', box), v, { anden: valida, pedido: p });
+    var ju = $('[data-junta]', box);
+    if (ju) { var llena = function () { if (!v.fecha) return; traerAgenda(v.fecha, 1).then(function (r) { ju.innerHTML = '<option value="">No, es una unidad nueva</option>' + (r.dias[v.fecha] || []).filter(function (x) { return x.t === 'emb' && x.est === 'programado'; }).map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.h || 's/h') + ' · ' + esc(x.cli) + (x.tipo ? ' · ' + esc(x.tipo) : '') + (x.ton ? ' · ' + fTon(x.ton) : '') + '</option>'; }).join(''); }).catch(function () {}); }; llena(); $('[data-cf]', box).addEventListener('change', llena); }
+    var manda = function (b, cita) {
+      if (!(ju && ju.value) && (!cita.fecha || !cita.hora)) { toast('Elige el día y la hora', true); return; }
+      b.disabled = true; var nota = $('[data-cn]', box).value;
+      api('staff', valida ? 'citaValidar' : 'citaMover', valida ? { id: p.id, cita: cita, anden: cita.anden || '', juntar: ju ? ju.value : '', nota: nota } : { id: p.id, cita: Object.assign({ nota: nota }, cita) })
+        .then(function () { listo(valida ? 'Carga programada. Ya aparece en el Programador y en Cargadores.' : 'Horario guardado; ya se avisó.'); }).catch(function (e) { b.disabled = false; toast(e.error || 'No se pudo', true); });
+    };
+    $('[data-si]', box).onclick = function () { manda(this, v); }; $('[data-no]', box).onclick = function () { box.innerHTML = ''; };
+    var ig = $('[data-igual]', box); if (ig) ig.onclick = function () { manda(ig, { fecha: p.cita.fecha, hora: p.cita.hora, tipo: p.cita.tipo, anden: p.cita.anden }); };
+  }
+
+  /* ================= LEVANTAR PREPEDIDO (vendedor) ================= */
+  function nvVacio() { return { clave: idNuevo(), cli: null, q: {}, f: {}, mod: 'recoge', esc: '', destino: '', nota: '', tel: '', cita: { fecha: '', hora: '', tipo: '' } }; }
+  function vNuevo(c) {
+    if (!S.nv) S.nv = nvVacio();
+    c.innerHTML = '<div class="clis-mut">Cargando tu cartera…</div>';
+    (S.nvD ? Promise.resolve(S.nvD) : api('staff', 'nuevoDatos', {}).then(function (r) { S.nvD = r; return r; })).then(function (r) {
+      if (S.tab !== 'nuevo') return;
+      if (S.nvCli) { var k = keyp(S.nvCli), x = r.clientes.filter(function (y) { return keyp(y.n) === k; })[0]; S.nvCli = null; if (x && !(S.nv.cli && keyp(S.nv.cli.n) === k)) { S.nv = nvVacio(); S.nv.cli = x; } }
+      if (S.nv.cli) nvPedido(c); else nvClientes(c, r);
+    }).catch(function (e) { c.innerHTML = '<div class="clis-aviso r">' + esc(e.error || 'No se pudo cargar') + '</div>'; });
+  }
+  function nvClientes(c, r) {
+    if (!r.carteras.length) { c.innerHTML = '<div class="clis-aviso w">Tu usuario no tiene una cartera asignada para levantar prepedidos.</div>'; return; }
+    c.innerHTML = '<div><h3>Levantar prepedido</h3><div class="clis-mini">Sale autorizado por ti y pasa directo a revisión de Ventas.</div></div><input id="nv-q" type="search" placeholder="¿Para qué cliente? Escribe parte del nombre" autocomplete="off"><div id="nv-l" style="display:grid;gap:6px"></div>';
+    var q = $('#nv-q', c), l = $('#nv-l', c);
+    var pinta = function () {
+      var t = String(q.value).split(/\s+/).map(keyp).filter(Boolean), m = r.clientes.filter(function (x) { var k = keyp(x.n); return t.every(function (y) { return k.indexOf(y) >= 0; }); });
+      l.innerHTML = m.slice(0, 40).map(function (x) { return '<button class="clis-op" data-i="' + r.clientes.indexOf(x) + '"><b>' + esc(x.n) + '</b><span class="clis-mini">' + (x.avg ? fmt(x.avg) + ' sacos/mes' : 'sin compras recientes') + (r.carteras.length > 1 ? ' · ' + esc(x.v) : '') + '</span></button>'; }).join('') +
+        (m.length > 40 ? '<div class="clis-mini">Hay ' + (m.length - 40) + ' más. Escribe el nombre para encontrarlo.</div>' : '') +
+        (q.value.trim().length >= 3 ? '<div class="clis-card"><div class="clis-mini">¿No aparece porque es cliente nuevo?</div><div class="clis-fila">' + (r.carteras.length > 1 ? '<select id="nv-vk">' + r.carteras.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '</select>' : '') + '<button class="clis-btn sec" id="nv-n">Levantar a «' + esc(q.value.trim().toUpperCase()) + '» como cliente nuevo</button></div></div>' : '');
+      $$('[data-i]', l).forEach(function (b) { b.onclick = function () { S.nv.cli = r.clientes[+b.dataset.i]; nvPedido(c); }; });
+      var n = $('#nv-n', l); if (n) n.onclick = function () { S.nv.cli = { n: q.value.trim().toUpperCase(), vk: ($('#nv-vk', l) || {}).value || r.carteras[0], nuevo: true }; nvPedido(c); };
+    };
+    q.oninput = pinta; pinta(); if (W.innerWidth > 700) q.focus();
+  }
+  function nvPedido(c) {
+    var N = S.nv; c.innerHTML = '<div class="clis-mut">Cargando productos…</div>';
+    api('staff', 'nuevoCliente', { skanName: N.cli.n, vk: N.cli.vk, nuevo: !!N.cli.nuevo }).then(function (r) {
+      if (S.tab !== 'nuevo' || S.nv !== N) return;
+      var pr = r.precios, ent = pr.entregas || [], escs = [];
+      if (pr.mostrar) pr.productos.forEach(function (p) { (p.escenarios || []).forEach(function (e) { if (e.tipo === 'entrega' && !escs.some(function (x) { return x.id === e.id; })) escs.push({ id: e.id, label: e.label }); }); }); else escs = ent;
+      if (!N.esc && escs[0]) N.esc = escs[0].id;
+      c.innerHTML = '<div class="clis-barra"><div><h3>' + esc(N.cli.n) + '</h3><div class="clis-mini">' + (N.cli.nuevo ? '⭐ Cliente nuevo: Ventas lo da de alta en Odoo antes de registrarlo.' : 'Prepedido levantado y autorizado por ti') + '</div></div><button class="clis-btn ghost" id="nv-c">Cambiar cliente</button></div>' +
+        '<section class="clis-card"><h4>1. Productos y sacos</h4><div class="clis-prods">' + pr.productos.map(function (p) {
+          return '<div class="clis-prod' + (p.agotado ? ' off' : '') + '"><div><b>' + esc(p.nombre) + '</b><div class="clis-mini">' + (p.agotado ? 'No disponible por ahora' : p.kg + ' kg' + (p.premium ? ' · Premium' : '')) + '</div></div>' + (p.agotado ? '' : '<div class="clis-cant"><button type="button" data-m="-10" data-c="' + esc(p.code) + '" aria-label="Quitar 10">−</button><input type="number" inputmode="numeric" min="0" max="3000" data-nq="' + esc(p.code) + '" value="' + (N.q[p.code] || '') + '" placeholder="0" aria-label="Sacos de ' + esc(p.nombre) + '"><button type="button" data-m="10" data-c="' + esc(p.code) + '" aria-label="Agregar 10">+</button><label title="Lleva factura"><input type="checkbox" data-nf="' + esc(p.code) + '"' + (N.f[p.code] === false ? '' : ' checked') + '>🧾</label></div>') + '</div>';
+        }).join('') + '</div><div class="clis-mini">🧾 marcado = ese producto lleva factura.</div><div id="nv-t" class="clis-aviso i"></div></section>' +
+        '<section class="clis-card"><h4>2. Entrega</h4><div class="clis-chips"><button type="button" data-mod="recoge">Recoge en planta</button><button type="button" data-mod="entrega">Se le entrega</button></div><div id="nv-e"></div></section>' +
+        '<section class="clis-card"><h4>3. Día y hora de llegada de la unidad</h4><div class="clis-mini">Es tu sugerencia. Ventas la acomoda según disponibilidad y Embarques la confirma; te avisamos aquí si cambia.</div><div id="nv-s"></div></section>' +
+        '<section class="clis-card"><label class="c">Nota para Ventas (opcional)<textarea id="nv-n" maxlength="400" placeholder="Ej. llega con unidad propia, placas…">' + esc(N.nota) + '</textarea></label>' + (N.cli.nuevo ? '<label class="c">Teléfono del cliente<input id="nv-tel" inputmode="tel" value="' + esc(N.tel) + '" placeholder="10 dígitos"></label>' : '') + '<button class="clis-btn ok" id="nv-ok" style="justify-content:center;font-size:15px;min-height:46px">✓ Autorizar y enviar a Ventas</button></section>';
+      var prod = {}; pr.productos.forEach(function (p) { prod[p.code] = p; });
+      var items = function () { return Object.keys(N.q).filter(function (k) { return N.q[k] > 0 && prod[k] && !prod[k].agotado; }).map(function (k) { return { code: k, piezas: N.q[k], conFactura: N.f[k] !== false }; }); };
+      var tot = function () {
+        var it = items(), sac = 0, kg = 0, din = 0, falta = false, id = N.mod === 'recoge' ? 'recoge' : N.esc;
+        it.forEach(function (x) { var p = prod[x.code], e = (p.escenarios || []).filter(function (y) { return y.id === id; })[0]; sac += x.piezas; kg += x.piezas * p.kg; if (e) din += e.conIva * x.piezas; else falta = true; });
+        var u = (pr.unidades || []).filter(function (x) { return x.ton >= kg / 1000; })[0];
+        $('#nv-t', c).innerHTML = sac ? '<b>' + fmt(sac) + ' sacos · ' + fTon(kg / 1000) + '</b>' + (pr.mostrar && !falta ? ' · <b>' + money(din) + '</b> con IVA' : '') + (u ? ' · cabe en ' + esc(u.nombre) : pr.unidades && pr.unidades.length ? ' · necesita más de una unidad' : '') : 'Agrega los sacos de cada producto.';
+      };
+      var entrega = function () {
+        $$('[data-mod]', c).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.mod === N.mod); });
+        $('#nv-e', c).innerHTML = N.mod === 'recoge' ? '' : '<div class="clis-grid2">' + (escs.length ? '<label class="c">Ruta<select id="nv-r">' + escs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === N.esc ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></label>' : '') + '<label class="c">Destino<input id="nv-d" maxlength="80" value="' + esc(N.destino) + '" placeholder="Ciudad o domicilio de entrega"></label></div>';
+        var ru = $('#nv-r', c); if (ru) ru.onchange = function () { N.esc = ru.value; tot(); }; var de = $('#nv-d', c); if (de) de.oninput = function () { N.destino = de.value; }; tot();
+      };
+      $$('[data-mod]', c).forEach(function (b) { b.onclick = function () { N.mod = b.dataset.mod; entrega(); }; });
+      $$('[data-nq]', c).forEach(function (i) { i.oninput = function () { N.q[i.dataset.nq] = Math.max(0, Math.floor(Number(i.value) || 0)); tot(); }; });
+      $$('[data-m]', c).forEach(function (b) { b.onclick = function () { var k = b.dataset.c, i = $('[data-nq="' + k + '"]', c); N.q[k] = Math.max(0, (N.q[k] || 0) + Number(b.dataset.m)); i.value = N.q[k] || ''; tot(); }; });
+      $$('[data-nf]', c).forEach(function (i) { i.onchange = function () { N.f[i.dataset.nf] = i.checked; }; });
+      $('#nv-n', c).oninput = function () { N.nota = this.value; }; var te = $('#nv-tel', c); if (te) te.oninput = function () { N.tel = te.value; };
+      $('#nv-c', c).onclick = function () { S.nv = nvVacio(); vNuevo(c); };
+      entrega(); selectorCita($('#nv-s', c), N.cita, { sugiere: true });
+      $('#nv-ok', c).onclick = function () {
+        var b = this, it = items();
+        if (!it.length) { toast('Agrega al menos un producto', true); return; }
+        if (N.mod === 'entrega' && !escs.length && !N.destino.trim()) { toast('Escribe el destino de la entrega', true); return; }
+        if (!N.cita.fecha || !N.cita.hora) { toast('Sugiere el día y la hora de llegada', true); return; }
+        b.disabled = true; b.textContent = 'Enviando…';
+        api('staff', 'crearPrepedido', { clave: N.clave, skanName: N.cli.n, vk: N.cli.vk, nuevo: !!N.cli.nuevo, tel: N.tel, items: it, modalidad: N.mod, escenario: N.mod === 'recoge' ? 'recoge' : N.esc, destino: N.destino, nota: N.nota, cita: N.cita })
+          .then(function (r) { S.nv = null; S.tab = 'pedidos'; S.filtro = 'confirmado'; toast('Prepedido ' + r.pedido.folio + ' enviado a Ventas'); return refrescarBandeja(true).then(pintar); })
+          .catch(function (e) { b.disabled = false; b.textContent = '✓ Autorizar y enviar a Ventas'; toast(e.error || 'No se pudo enviar', true); });
+      };
+    }).catch(function (e) { c.innerHTML = '<div class="clis-aviso r">' + esc(e.error || 'No se pudo cargar') + '</div><button class="clis-btn sec" id="nv-x">Elegir otro cliente</button>'; $('#nv-x', c).onclick = function () { S.nv = nvVacio(); vNuevo(c); }; });
+  }
+
+  /* ================= AGENDA DE CARGAS ================= */
+  function vAgenda(c, callado) {
+    var rol = S.bandeja.yo.rol, hoy = fIso(new Date()); if (!S.agIni) S.agIni = hoy; if (!S.agDia) S.agDia = hoy;
+    if (!callado) c.innerHTML = '<div class="clis-mut">Cargando agenda…</div>';
+    return traerAgenda(S.agIni, 7).then(function (r) {
+      if (S.tab !== 'agenda' || !c.isConnected) return;
+      if (!r.dias[S.agDia]) S.agDia = S.agIni;
+      var P = r.params, peds = S.bandeja.pedidos || [], L = r.dias[S.agDia] || [], porV = peds.filter(function (p) { return p.estado === 'fincado' && (!p.cita || p.cita.estado !== 'validada' || p.cita.prop); });
+      porV.sort(function (a, b) { var x = (a.cita && (a.cita.prop || a.cita)) || {}, y = (b.cita && (b.cita.prop || b.cita)) || {}; return ((x.fecha || '9') + x.hora).localeCompare((y.fecha || '9') + y.hora); });
+      var h = '<div class="clis-barra"><div><h3>Agenda de cargas</h3><div class="clis-mini">' + ({ vendedor: 'Tus pedidos y los horarios ocupados', admin: 'Acomoda los horarios; Embarques los confirma', gerencia: 'Vista completa' }[rol] || 'Tú tienes la última palabra: valida o cambia cada horario') + '</div></div><div class="clis-fila"><button class="clis-btn sec" data-sem="-7" aria-label="Semana anterior">‹</button><button class="clis-btn sec" data-sem="0">Hoy</button><button class="clis-btn sec" data-sem="7" aria-label="Semana siguiente">›</button></div></div>';
+      if (esEmb(rol) && porV.length) h += '<section style="display:grid;gap:10px"><h4>Por validar (' + porV.length + ')</h4>' + porV.map(function (p) { return '<article class="clis-card" data-id="' + p.id + '"><div class="clis-entre"><div><h4>' + esc(p.remision) + ' · ' + esc(p.skanName) + '</h4><div class="clis-mini">' + p.items.map(function (i) { return fmt(i.piezas) + ' ' + esc(i.nombre); }).join(', ') + '</div><div class="clis-mini">' + fTon(p.ton != null ? p.ton : tonDe(p.items)) + ' · ' + esc(p.entregaLabel || '') + ' · ' + esc(p.vendedorNombre || '') + (p.notaVendedor ? ' · ' + esc(p.notaVendedor) : '') + '</div></div></div>' + bloqueCita(p, rol) + '</article>'; }).join('') + '</section>';
+      h += '<div class="clis-dias" role="group" aria-label="Día">' + Object.keys(r.dias).map(function (f) { var n = r.dias[f].filter(function (x) { return x.est !== 'cancelado'; }), pre = n.filter(function (x) { return x.t === 'pre'; }).length, d = new Date(f + 'T12:00:00'); return '<button data-dia="' + f + '" aria-pressed="' + (f === S.agDia) + '"><small>' + (f === hoy ? 'hoy' : DIAS[d.getDay()]) + '</small><b>' + d.getDate() + '</b><small>' + (n.length ? n.length + ' carga' + (n.length > 1 ? 's' : '') : 'libre') + '</small>' + (pre ? '<i title="Por validar">' + pre + '</i>' : '') + '</button>'; }).join('') + '</div>';
+      var viv = L.filter(function (x) { return x.est !== 'cancelado' && x.h; }), min = viv.reduce(function (a, x) { return a + durDe(P, x.tipo); }, 0), cap = (hMin(P.fin) - hMin(P.ini)) * P.andenes, pc = cap ? Math.round(min / cap * 100) : 0;
+      h += '<section class="clis-card"><div class="clis-entre"><h4>' + fTx(S.agDia) + '</h4><span class="clis-mini">Andén ocupado al ' + pc + '% · horario ' + P.ini + ' a ' + P.fin + '</span></div><div class="clis-ocup"><i style="width:' + Math.min(100, pc) + '%' + (pc > 100 ? ';background:var(--r)' : '') + '"></i></div>';
+      var ET = { sugerida: ['Sugerido', 'enviado'], propuesta: ['Por validar', 'enviado'], cambio: ['Piden cambio', 'enviado'], programado: ['Programado', 'fincado'], cargando: ['Cargando', 'confirmado'], salio: ['Salió', 'facturado'], cancelado: ['Cancelado', 'cancelado'] };
+      h += L.length ? L.map(function (x) {
+        var e = ET[x.est] || [x.est, 'cancelado'], enc = !x.ajeno && x.h && ['salio', 'cancelado'].indexOf(x.est) < 0 && encimadas(L.filter(function (y) { return y !== x; }), P, x.h, x.tipo).length >= P.andenes;
+        return '<div class="clis-ag' + (x.t === 'pre' ? ' pre' : '') + (x.ajeno ? ' aj' : '') + (x.est === 'cancelado' ? ' can' : '') + '"><div class="h"><b>' + esc(x.h || 's/h') + '</b><small>' + (x.h ? 'a ' + hTx(hMin(x.h) + durDe(P, x.tipo)) : '') + '</small></div><div class="d"><b>' + (x.ajeno ? 'Horario ocupado' : esc(x.cli || 'Sin cliente')) + '</b><div class="clis-mini">' + [x.ajeno ? '' : x.ped, x.tipo, x.ton ? fTon(x.ton) : '', x.and ? 'andén ' + x.and : '', x.v].filter(Boolean).map(esc).join(' · ') + '</div>' + (enc && rol !== 'vendedor' ? '<div class="clis-mini" style="color:var(--w);font-weight:700">⚠ Se encima con otra unidad</div>' : '') + '</div><span class="clis-badge clis-b-' + e[1] + '">' + e[0] + '</span></div>';
+      }).join('') : '<div class="clis-mut" style="padding:14px 0;text-align:center">Sin cargas este día.</div>';
+      h += '</section>';
+      c.innerHTML = h;
+      $$('[data-dia]', c).forEach(function (b) { b.onclick = function () { S.agDia = b.dataset.dia; vAgenda(c, true); }; });
+      $$('[data-sem]', c).forEach(function (b) { b.onclick = function () { var n = +b.dataset.sem; S.agIni = n ? fMas(S.agIni, n) : hoy; S.agDia = S.agIni; vAgenda(c, true); }; });
+      enlazarPedidos(c);
+    }).catch(function (e) { if (!callado) c.innerHTML = '<div class="clis-aviso r">' + esc(e.error || 'No se pudo cargar la agenda') + '</div>'; });
+  }
+
+  /* ================= AVISOS ================= */
+  function vAvisos(c) {
+    var l = S.bandeja.avisos || [];
+    c.innerHTML = '<h3>Avisos</h3>' + (l.length ? '<section class="clis-card">' + l.map(function (a) { return '<div class="clis-avi' + (a.nuevo ? ' n' : '') + '"><b>' + esc(a.t) + '</b><div>' + esc(a.c) + '</div><div class="clis-mini">' + fh(a.ts) + (a.por ? ' · ' + esc(a.por) : '') + '</div></div>'; }).join('') + '</section>' : '<div class="clis-card clis-mut" style="text-align:center">Aquí te avisamos cuando se levante, se revise o cambie de horario un pedido.</div>');
+    if (S.bandeja.avisosNuevos) { api('staff', 'avisosLeidos', {}).then(function () { S.bandeja.avisosNuevos = 0; S.ultimoConteo = pendientesDe(S.bandeja); var b = $('#clis-tabs [data-t=avisos] .n'); if (b) b.remove(); pintaFab(); }).catch(function () {}); }
   }
 
   /* ================= PRODUCTOS DISPONIBLES ================= */
@@ -701,7 +934,7 @@
     listo().then(function () {
       if (!(SCRIPT && SCRIPT.dataset.sinBoton === '1')) fab();
       refrescarBandeja(true);
-      setInterval(function () { if (!D.hidden) refrescarBandeja(true); }, 45000);
+      var vuelta = 0; setInterval(function () { vuelta++; if (!D.hidden ? (S.abierto || vuelta % 2 === 0) : vuelta % 4 === 0) refrescarBandeja(true); }, 20000);   // 20 s con el panel abierto, 40 s cerrado, 80 s en segundo plano (para que sí lleguen los avisos)
       D.addEventListener('visibilitychange', function () { if (!D.hidden) refrescarBandeja(true); });
     }).catch(function (e) { console.warn('Clientes:', e); });
   }
@@ -716,7 +949,7 @@
       S.montajes.forEach(function (m) { if (D.body.contains(m)) montarFletes(m); });
     }).catch(function () {});
   }
-  function salir() { S.ses = null; S.bandeja = null; S.filtro = null; S.fletes = null; lss(LS_SES, null); cerrar(); var n = $('.clis-fab .clis-n'); if (n) n.hidden = true; S.montajes.forEach(function (m) { if (D.body.contains(m)) montarFletes(m); }); }
-  W.CliStaff = { abrir: function () { listo().then(abrir); }, mountFletes: montarFletes, refrescar: refrescarBandeja, loginProgramador: loginProgramador, salir: salir };
+  function salir() { S.ses = null; S.bandeja = null; S.nv = null; S.nvD = null; S.yo = null; S.ultAviso = null; S.filtro = null; S.fletes = null; lss(LS_SES, null); cerrar(); var n = $('.clis-fab .clis-n'); if (n) n.hidden = true; S.montajes.forEach(function (m) { if (D.body.contains(m)) montarFletes(m); }); }
+  W.CliStaff = { abrir: function (tab) { if (typeof tab === 'string') S.tab = tab; listo().then(function () { if (S.abierto) pintar(); else abrir(); }); }, nuevo: function (cliente) { if (cliente) S.nvCli = String(cliente); W.CliStaff.abrir('nuevo'); }, mountFletes: montarFletes, refrescar: refrescarBandeja, loginProgramador: loginProgramador, salir: salir };
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })(window, document);
