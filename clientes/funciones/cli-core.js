@@ -107,6 +107,8 @@
     var now = deps.now || function () { return Date.now(); };
     var newId = deps.newId || function () { return now().toString(36) + Math.random().toString(36).slice(2, 8); };
     var notifyPush = deps.notifyPush || function () { return Promise.resolve(); };
+    // ERP 19H: el pedido se levanta SOLO en Odoo cuando Ventas lo aprueba (en la nube Ventas escribe el número a mano)
+    var odooAuto = !!deps.odooAuto, extraEmbarque = deps.extraEmbarque || function () { return {}; };
     var hashPin = deps.hashPin;             // async (pin, salt) => hash
     var randomSalt = deps.randomSalt || function () { return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); };
 
@@ -289,7 +291,10 @@
       b = b || {}; var S = { u: 'ERP', nombre: clip(b.quien || 'Odoo', 40), rol: 'erp' };
       if (accion === 'pendientes') return g('erp/pendientes').then(function (ix) {
         return Promise.all(Object.keys(ix || {}).slice(0, 100).map(function (id) { return g('erp/salida/' + id).then(function (x) { return x ? Object.assign({ id: id }, x) : null; }); }));
-      }).then(function (l) { return { ordenes: l.filter(Boolean) }; });
+      }).then(function (l) {
+        l = l.filter(Boolean); if (!odooAuto) return { ordenes: l };
+        return Promise.all(l.map(function (x) { return g('pedidos/' + x.id); })).then(function (ps) { return { ordenes: l.filter(function (x, i) { return ps[i] && ps[i].ventasOk; }) }; });   // solo lo que Ventas ya aprobó
+      });
       if (accion === 'orden') return g('erp/salida/' + clip(b.id, 40)).then(function (x) { if (!x) throw err('no_existe', 'No existe.', 404); return x; });
       if (accion === 'capturado') return g('pedidos/' + clip(b.id, 40)).then(function (p) {
         if (!p) throw err('no_existe', 'Pedido no encontrado.', 404);
@@ -679,6 +684,7 @@
           case 'confirmar': puede('vendedor', 'admin', 'gerencia'); return stConfirmar(S, body);
           case 'rechazar': puede('vendedor', 'admin', 'gerencia'); return stRechazar(S, body);
           case 'fincar': puede('admin', 'gerencia'); return stFincar(S, body);
+          case 'aprobar': puede('admin', 'gerencia'); return stAprobar(S, body);
           // Prepedido levantado por el vendedor + agenda de cargas
           case 'nuevoDatos': puede('vendedor', 'admin', 'gerencia'); return stNuevoDatos(S);
           case 'nuevoCliente': puede('vendedor', 'admin', 'gerencia'); return stNuevoCliente(S, body);
@@ -747,12 +753,12 @@
           return Promise.all(ids.map(function (id) { return g('pedidos/' + id); }));
         });
       }
-      return Promise.all([cargar, g('ix/pendientes'), S.rol === 'gerencia' ? g('ix/msgSinLeer') : Promise.resolve(null), getConfig(), avisosDe(S)]).then(function (a) {
+      return Promise.all([cargar, g('ix/pendientes'), S.rol === 'gerencia' ? g('ix/msgSinLeer') : Promise.resolve(null), getConfig(), avisosDe(S), odooAuto ? g('erpErr') : null]).then(function (a) {
         var peds = a[0].filter(Boolean).sort(function (x, y) { return y.creado - x.creado; });
         var pend = a[1] || {};
-        var cont = { enviado: 0, confirmado: 0, fincado: 0, liberado: 0, citas: 0, sinCita: 0 };
-        peds.forEach(function (p) { if (cont[p.estado] != null) cont[p.estado]++; if (p.estado === 'fincado') { if (!p.cita) cont.sinCita++; else if (porValidar(p)) cont.citas++; } });
-        return { yo: S, roles: ROLES, pedidos: peds.map(function (p) { var x = Object.assign({}, p); delete x.snap; return x; }), cont: cont, pendientesRegistro: S.rol === 'gerencia' ? Object.keys(pend).length : 0, mensajesSinLeer: Object.keys(a[2] || {}).length, waAdmin: a[3].waAdmin || '', avisos: a[4].lista, avisosNuevos: a[4].nuevos, ts: now() };
+        var cont = { enviado: 0, confirmado: 0, fincado: 0, liberado: 0, citas: 0, sinCita: 0, porAprobar: 0 };
+        peds.forEach(function (p) { if (cont[p.estado] != null) cont[p.estado]++; if (p.estado === 'confirmado' && !p.ventasOk) cont.porAprobar++; if (p.estado === 'fincado') { if (!p.cita) cont.sinCita++; else if (porValidar(p)) cont.citas++; } });
+        return { yo: S, roles: ROLES, pedidos: peds.map(function (p) { var x = Object.assign({}, p); delete x.snap; if (p.estado === 'confirmado' && a[5] && a[5][p.id]) x.errorOdoo = clip(a[5][p.id].error, 300); return x; }), odooAuto: odooAuto, cont: cont, pendientesRegistro: S.rol === 'gerencia' ? Object.keys(pend).length : 0, mensajesSinLeer: Object.keys(a[2] || {}).length, waAdmin: a[3].waAdmin || '', avisos: a[4].lista, avisosNuevos: a[4].nuevos, ts: now() };
       });
     }
     function cargaPedido(S, id) {
@@ -798,12 +804,30 @@
           .then(function () { return audit(S.u, 'rechazar', { id: p.id, motivo: motivo }); }).then(function () { return { ok: true }; });
       });
     }
+    // Ventas revisa y aprueba; el ERP levanta el pedido en Odoo y lo finca con su número (modo 'erp' → 'capturado')
+    function stAprobar(S, b) {
+      if (!odooAuto) return Promise.reject(err('accion', 'Aquí el pedido se registra escribiendo el número de Odoo.'));
+      return cargaPedido(S, b.id).then(function (p) {
+        if (p.estado !== 'confirmado') throw err('estado', p.estado === 'enviado' ? 'Primero lo debe confirmar el vendedor.' : 'Este pedido ya está ' + p.estado + '.');
+        if (p.ventasOk) return { ok: true, sinCambio: true };
+        var extra = Array.isArray(b.items) ? ajustar(p, b.items) : {}, ct = leerCita(b.cita), t = now(), m = {};
+        if (ct || p.cita) extra.cita = nuevaCita(p.cita, ct || p.cita, S, 'propuesta');
+        extra.ventasOk = { por: S.nombre, ts: t }; extra.actualizado = t; extra.hist = (p.hist || []).concat([{ e: 'confirmado', ts: t, por: S.nombre, nota: 'Aprobado por Ventas' }]);
+        var np = Object.assign({}, p, extra);
+        if (extra.cita) citaMulti(np, extra.cita, m, p.cita);
+        Object.keys(extra).forEach(function (k) { m['pedidos/' + p.id + '/' + k] = extra[k]; });
+        m['erp/salida/' + p.id + '/orden'] = erpOrden(np); m['erp/salida/' + p.id + '/actualizado'] = t; m['ix/recientes/' + p.id] = t;
+        return Promise.resolve(db.update('cli', m)).then(function () { return avisar(['V_' + (p.vk || '')], 'Ventas aprobó ' + p.folio, p.skanName + (extra.ajustado ? ' · ajustó los sacos' : '') + (extra.cita ? ' · ' + txCita(extra.cita) + ', falta que Embarques valide' : ''), np, S); })
+          .then(function () { return audit(S.u, 'aprobar', { id: p.id }); }).then(function () { return { ok: true }; });
+      });
+    }
     function stFincar(S, b) {
       var rem = clip(b.remision, 40); if (normRem(rem).length < 2) return Promise.reject(err('datos', 'Escribe el número de pedido o remisión de Odoo.'));
       return cargaPedido(S, b.id).then(function (p) {
         if (p.estado !== 'confirmado') throw err('estado', p.estado === 'enviado' ? 'Primero lo debe confirmar el vendedor.' : 'Este pedido ya está ' + p.estado + '.');
         var extra = Array.isArray(b.items) ? ajustar(p, b.items) : {}, ct = leerCita(b.cita);
-        if (ct || p.cita) extra.cita = nuevaCita(p.cita, ct || p.cita, S, 'propuesta');   // Ventas ya la revisó: sigue Embarques
+        if (S.rol === 'erp') { if (p.cita) extra.cita = Object.assign({}, p.cita, { estado: 'propuesta' }); }   // lo levantó el ERP: el horario queda como lo dejó Ventas
+        else if (ct || p.cita) extra.cita = nuevaCita(p.cita, ct || p.cita, S, 'propuesta');   // Ventas ya la revisó: sigue Embarques
         return g('ix/remision/' + normRem(rem)).then(function (otro) {
           if (otro && otro !== p.id) throw err('duplicado', 'Esa remisión ya está ligada a otro prepedido.');
           var m = {}; m['ix/remision/' + normRem(rem)] = p.id; var rn = remNum(rem); if (rn && rn !== normRem(rem)) m['ix/remNum/' + rn] = p.id; m['ix/recientes/' + p.id] = now();
@@ -898,10 +922,15 @@
         return { limites: lim, ini: esHora(c.ini) ? c.ini : '06:00', fin: esHora(c.fin) ? c.fin : '23:00', andenes: Math.max(1, num(c.andenes, 1) || 1), maniobra: c.maniobra != null && c.maniobra !== '' ? num(c.maniobra) : 5, hoy: hoyMx() };
       });
     }
+    // ERP: además de la cartera publicada, los clientes de Odoo que tienen asignado a ese vendedor (el ERP arranca sin ventas)
+    function delCatalogo(cs) {
+      if (!odooAuto) return Promise.resolve([]);
+      return g('catalogo').then(function (o) { return Object.keys(o || {}).filter(function (k) { return o[k] && o[k].v && cs.indexOf(keyp(o[k].v)) >= 0; }).map(function (k) { return { n: String(o[k].n || '').replace(/\.\s*$/, ''), vk: keyp(o[k].v), v: o[k].v, avg: 0 }; }); });
+    }
     function stNuevoDatos(S) {
       return Promise.all([carterasDe(S), paramsAgenda()]).then(function (a) {
-        return Promise.all(a[0].map(function (vk) { return leerSkanVendor(vk).then(function (p) { return ((p && p.rows) || []).map(function (r) { return { n: r.n, vk: vk, v: p.v || vk, avg: Math.round(r.avg || 0) }; }); }); })).then(function (l) {
-          var cl = [].concat.apply([], l).sort(function (x, y) { return x.n.localeCompare(y.n); });
+        return Promise.all(a[0].map(function (vk) { return leerSkanVendor(vk).then(function (p) { return ((p && p.rows) || []).map(function (r) { return { n: r.n, vk: vk, v: p.v || vk, avg: Math.round(r.avg || 0) }; }); }); }).concat([delCatalogo(a[0])])).then(function (l) {
+          var vistos = {}, cl = [].concat.apply([], l).filter(function (x) { var k = keyp(x.n); if (vistos[k]) return false; vistos[k] = 1; return true; }).sort(function (x, y) { return x.n.localeCompare(y.n); });
           return { clientes: cl, carteras: a[0], params: a[1] };
         });
       });
@@ -912,12 +941,13 @@
       if (nombre.length < 3) return Promise.reject(err('datos', 'Elige el cliente.'));
       return carterasDe(S).then(function (cs) {
         if (cs.indexOf(vk) < 0) throw err('permiso', 'Ese cliente no es de tu cartera.', 403);
-        return Promise.all([filaCliente(vk, nombre), leerSkanVendor(vk)]);
+        return Promise.all([filaCliente(vk, nombre), leerSkanVendor(vk), delCatalogo([vk])]);
       }).then(function (a) {
-        if (!a[0] && !b.nuevo) throw err('datos', 'Ese cliente no aparece en tu cartera. Si es nuevo, captúralo como cliente nuevo.');
-        var n = a[0] ? a[0].row.n : nombre.toUpperCase(), ck = keyp(n);
+        var enCat = a[2].filter(function (x) { return keyp(x.n) === keyp(nombre); })[0];
+        if (!a[0] && !enCat && !b.nuevo) throw err('datos', 'Ese cliente no aparece en tu cartera. Si es nuevo, captúralo como cliente nuevo.');
+        var n = a[0] ? a[0].row.n : enCat ? enCat.n : nombre.toUpperCase(), ck = keyp(n);
         return g('clientes/' + ck).then(function (cc) {
-          return { nombre: n, vk: vk, v: (a[0] && a[0].meta.v) || (a[1] && a[1].v) || vk, ck: ck, fila: a[0], cc: cc || {}, nuevo: !a[0] };
+          return { nombre: n, vk: vk, v: (a[0] && a[0].meta.v) || (a[1] && a[1].v) || vk, ck: ck, fila: a[0], cc: cc || {}, nuevo: !a[0] && !enCat };
         });
       });
     }
@@ -1031,6 +1061,8 @@
         if (p.estado !== 'fincado') throw err('estado', p.estado === 'confirmado' ? 'Falta que Ventas lo revise y ponga el número de Odoo.' : 'Este pedido ya está ' + p.estado + '.');
         var eid = b.juntar ? clip(b.juntar, 60) : ((p.cita && p.cita.emb) || 'pp_' + p.id);
         if (/[.#$\[\]\/]/.test(eid)) throw err('datos', 'Unidad no válida.');
+        if (b.juntar && odooAuto) throw err('datos', 'En el ERP cada pedido lleva su propia carga (remisión y factura por pedido).');
+        if (odooAuto && !clip(b.anden, 20)) throw err('datos', 'Asigna el andén: con él sale el vale de carga.');
         if (b.juntar && p.cita && p.cita.emb) throw err('estado', 'Este pedido ya tiene unidad. Muévelo desde el Programador.');
         return Promise.resolve(db.get('embarques/' + eid)).then(function (e) {
           if (e && (esSi(e.despachado) || (e.cancelado && b.juntar))) throw err('estado', 'Esa unidad ya salió o está cancelada.');
@@ -1046,8 +1078,8 @@
             m[B + 'fechaProg'] = ct.fecha; m[B + 'horaProg'] = ct.hora; if (ct.tipo) m[B + 'tipo'] = ct.tipo; if (b.anden) m[B + 'anden'] = clip(b.anden, 20);
             if (e.horaSalidaProg && e.horaProg !== ct.hora) m[B + 'horaSalidaProg'] = '';   // era de la hora anterior: el Programador la vuelve a calcular
           } else {
-            m['embarques/' + eid] = { id: eid, pedido: p.remision, cliente: p.skanName, familia: '', destino: p.destino || (p.modalidad === 'recoge' ? 'RECOGE EN PLANTA' : ''), estado: '', operador: '', eco: '', tipo: ct.tipo || (p.cita && p.cita.tipo) || '', peso: String(kg), anden: clip(b.anden, 20), fechaProg: ct.fecha, horaProg: ct.hora, horaSalidaProg: '', turno: '',
-              cargador: '', cargador2: '', monta: '', candado: '', colocacion: '', inicioCarga: '', finCarga: '', libSAP: '', horaSalida: '', kilos: '', sacos: '', fechaCarga: '', despachado: false, motivo: '', obs: det, origen: 'prepedido', prepedido: p.id };
+            m['embarques/' + eid] = Object.assign({ id: eid, pedido: p.remision, cliente: p.skanName, familia: '', destino: p.destino || (p.modalidad === 'recoge' ? 'RECOGE EN PLANTA' : ''), estado: '', operador: '', eco: '', tipo: ct.tipo || (p.cita && p.cita.tipo) || '', peso: String(kg), anden: clip(b.anden, 20), fechaProg: ct.fecha, horaProg: ct.hora, horaSalidaProg: '', turno: '',
+              cargador: '', cargador2: '', monta: '', candado: '', colocacion: '', inicioCarga: '', finCarga: '', libSAP: '', horaSalida: '', kilos: '', sacos: '', fechaCarga: '', despachado: false, motivo: '', obs: det, origen: 'prepedido', prepedido: p.id }, extraEmbarque(p) || {});
           }
           var cita = Object.assign(nuevaCita(p.cita, ct, S, 'validada'), { emb: eid, anden: clip(b.anden, 20) || (e && e.anden) || '' });
           var c = citaMulti(p, cita, {}); Object.keys(c).forEach(function (k) { m['cli/' + k] = c[k]; });
@@ -1409,7 +1441,7 @@
       return Promise.reject(err('accion', 'Acción no válida'));
     }
 
-    return { cliente: cliente, staff: staff, staffLogin: staffLogin, progLogin: progLogin, progLoginUid: progLoginUid, maestro: maestro, onEmbarque: onEmbarque, preciosCliente: preciosCliente, erp: erp };
+    return { cliente: cliente, staff: staff, staffLogin: staffLogin, progLogin: progLogin, progLoginUid: progLoginUid, maestro: maestro, onEmbarque: onEmbarque, agendaEmbarque: agendaEmbarque, preciosCliente: preciosCliente, erp: erp };
   }
 
   return {

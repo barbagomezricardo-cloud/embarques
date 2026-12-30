@@ -207,9 +207,9 @@
   function pendientesDe(bd) {
     if (!bd) return 0; var r = bd.yo.rol, c = bd.cont || {};
     if (r === 'vendedor') return c.enviado || 0;
-    if (r === 'admin') return (c.confirmado || 0) + (c.sinCita || 0);
+    if (r === 'admin') return ((bd.odooAuto ? c.porAprobar : c.confirmado) || 0) + (c.sinCita || 0);
     if (r === 'programacion' || r === 'progmaster') return c.citas || 0;
-    if (r === 'gerencia') return (c.enviado || 0) + (c.confirmado || 0) + (bd.pendientesRegistro || 0) + (bd.mensajesSinLeer || 0);
+    if (r === 'gerencia') return (c.enviado || 0) + ((bd.odooAuto ? c.porAprobar : c.confirmado) || 0) + (bd.pendientesRegistro || 0) + (bd.mensajesSinLeer || 0);
     return 0;
   }
   function pintaFab() {
@@ -304,7 +304,7 @@
     var COL = { enviado: '#E8A020', confirmado: '#1F4E8C', fincado: '#1D7A45', liberado: '#DE0A14', cerrados: '#8C8178' };
     var SUB = { enviado: 'el vendedor llama al cliente', confirmado: 'autorizados por el vendedor', fincado: 'esperando a Cargadores', liberado: 'se cierra al facturarse', cerrados: 'facturados o cancelados' };
     var h = '<div class="clis-barra"><h3>Prepedidos de clientes</h3><span class="clis-mini">Actualizado ' + fh(bd.ts) + ' · <button class="clis-btn ghost" id="clis-act" style="display:inline;min-height:0;padding:0">Actualizar</button></span></div>' +
-      '<div class="clis-kpis" role="group" aria-label="Filtrar por etapa">' + FILTROS.map(function (x) { var n = cuenta(x[0]); return '<button class="clis-kpi' + (n ? '' : ' cero') + '" style="--c:' + COL[x[0]] + '" data-f="' + x[0] + '" aria-pressed="' + (S.filtro === x[0]) + '"><b>' + n + '</b><span>' + x[1] + '</span><small>' + SUB[x[0]] + '</small></button>'; }).join('') + '</div>';
+      '<div class="clis-kpis" role="group" aria-label="Filtrar por etapa">' + FILTROS.map(function (x) { var n = cuenta(x[0]); return '<button class="clis-kpi' + (n ? '' : ' cero') + '" style="--c:' + COL[x[0]] + '" data-f="' + x[0] + '" aria-pressed="' + (S.filtro === x[0]) + '"><b>' + n + '</b><span>' + (x[0] === 'confirmado' && bd.odooAuto ? 'Por aprobar en Ventas' : x[1]) + '</span><small>' + SUB[x[0]] + '</small></button>'; }).join('') + '</div>';
     if (DEMO && rol !== 'vendedor') h += '<div class="clis-aviso i">Demostración: en «Fincados» puedes simular que Cargadores finaliza la unidad, y en «Liberados» que ventas publica la facturación.</div>';
     var lista = peds.filter(function (p) { return S.filtro === 'cerrados' ? ['facturado', 'rechazado', 'cancelado'].indexOf(p.estado) >= 0 : p.estado === S.filtro; });
     if (!lista.length) h += '<div class="clis-card" style="text-align:center;padding:28px 16px"><img src="' + BASE + 'img/logo-petfood.png" alt="" style="width:64px;margin:0 auto;opacity:.9"><div style="font-weight:700">Sin prepedidos en «' + (FILTROS.filter(function (x) { return x[0] === S.filtro; })[0] || ['', ''])[1] + '»</div><div class="clis-mini">Aquí aparecen los que envían los clientes desde su app y los que levanta su vendedor.</div></div>';
@@ -317,7 +317,7 @@
   function tarjetaPedido(p, rol) {
     var orden = ['enviado', 'confirmado', 'fincado', 'liberado', 'facturado']; var i = orden.indexOf(p.estado);
     var et = { enviado: 'Por confirmar', confirmado: 'Confirmado', fincado: 'Fincado en Odoo', liberado: 'Liberado', facturado: 'Facturado', rechazado: 'Rechazado', cancelado: 'Cancelado por cliente' }[p.estado];
-    var revisa = p.estado === 'confirmado' && esVentas(rol);   // Ventas corrige sacos y factura antes de registrarlo
+    var auto = !!S.bandeja.odooAuto, revisa = p.estado === 'confirmado' && esVentas(rol) && !p.ventasOk;   // Ventas corrige sacos y factura antes de registrarlo
     var editable = revisa || (p.estado === 'enviado' && (rol === 'vendedor' || rol === 'admin' || rol === 'gerencia'));
     var h = '<article class="clis-card" data-id="' + p.id + '"><div class="clis-entre"><div><h4>' + esc(p.folio) + ' · ' + esc(p.skanName || p.razonSocial) + '</h4><div class="clis-mini">' + fh(p.creado) + (p.contacto ? ' · ' + esc(p.contacto) : '') + ' · ' + esc(p.vendedorNombre || '') + (p.origen === 'vendedor' ? ' · <b>📝 levantado por su vendedor</b>' : ' · 📱 desde la app del cliente') + '</div>' + (p.clienteNuevo ? '<div class="clis-mini" style="color:var(--w);font-weight:700">⭐ Cliente nuevo: dalo de alta en Odoo antes de registrar el pedido</div>' : '') + '</div><span class="clis-badge clis-b-' + p.estado + '">' + et + '</span></div>';
     if (i >= 0) h += '<div class="clis-linea">' + orden.map(function (x, k) { return '<i class="' + (k <= i ? (p.estado === 'facturado' ? 'fin' : 'on') : '') + '"></i>'; }).join('') + '</div>';
@@ -344,9 +344,12 @@
     var deOtro = p.vk && rol !== 'vendedor';   // con vendedor asignado, solo él confirma (él llamó al cliente)
     if (p.estado === 'enviado' && rol === 'vendedor') h += '<details class="clis-citab" data-cita-det><summary style="cursor:pointer;font-weight:700">📅 Sugerir día y hora de carga (opcional)</summary><div data-cita-sel style="margin-top:8px"></div></details>';
     if (editable && !revisa) h += '<input data-nota placeholder="Nota interna (opcional)" style="width:100%"><div class="clis-fila">' + (deOtro ? '<span class="clis-mini">Lo confirma su vendedor: <b>' + esc(p.vendedorNombre || p.vk) + '</b></span>' : '<button class="clis-btn ok" data-acc="confirmar">✓ Ya lo validé por teléfono · Confirmar</button>') + '<button class="clis-btn sec" data-acc="rechazar">Rechazar</button></div>';
-    if (p.estado === 'confirmado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><button class="clis-btn sec" data-acc="copiarOdoo">📋 Copiar datos para Odoo</button><span class="clis-mini">Cliente, códigos de producto, sacos, toneladas y entrega, listos para capturar.</span></div>';
+    if (p.errorOdoo) h += '<div class="clis-aviso r"><b>Odoo no lo ha aceptado:</b> ' + esc(p.errorOdoo) + '</div>';
+    if (p.ventasOk && p.estado === 'confirmado') h += '<div class="clis-aviso i">✓ Aprobado por ' + esc(p.ventasOk.por) + ' · ' + fh(p.ventasOk.ts) + '. ' + (p.errorOdoo ? 'El ERP lo reintenta solo.' : 'El ERP lo está levantando en Odoo.') + '</div>';
+    if (p.estado === 'confirmado' && !auto && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><button class="clis-btn sec" data-acc="copiarOdoo">📋 Copiar datos para Odoo</button><span class="clis-mini">Cliente, códigos de producto, sacos, toneladas y entrega, listos para capturar.</span></div>';
     if (revisa) h += '<div class="clis-citab"><h4>📅 Horario de carga</h4>' + (p.cita ? '<div class="clis-mini">Sugerido por ' + esc(p.cita.por) + ': <b style="color:var(--t)">' + citaTx(p.cita) + '</b>. Muévelo si hace falta; Embarques lo confirma.</div>' : '<div class="clis-mini">Elige el horario; Embarques lo confirma.</div>') + '<div data-cita-sel></div></div>';
-    if (p.estado === 'confirmado' && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><input data-rem placeholder="No. de pedido / remisión en Odoo" style="flex:1;min-width:200px"><button class="clis-btn ok" data-acc="fincar">✓ Registrado en Odoo · Enviar a Embarques</button><button class="clis-btn sec" data-acc="rechazar">Cancelar</button></div><div class="clis-mini">Con ese número la app crea la carga en el Programador cuando Embarques la valide y reconoce la salida de Cargadores.</div>';
+    if (auto && p.estado === 'confirmado' && esVentas(rol)) h += '<div class="clis-fila">' + (revisa ? '<button class="clis-btn ok" data-acc="aprobar">✓ Aprobar y levantar en Odoo</button>' : '') + '<button class="clis-btn sec" data-acc="rechazar">Cancelar</button></div>';
+    if (p.estado === 'confirmado' && !auto && (rol === 'admin' || rol === 'gerencia')) h += '<div class="clis-fila"><input data-rem placeholder="No. de pedido / remisión en Odoo" style="flex:1;min-width:200px"><button class="clis-btn ok" data-acc="fincar">✓ Registrado en Odoo · Enviar a Embarques</button><button class="clis-btn sec" data-acc="rechazar">Cancelar</button></div><div class="clis-mini">Con ese número la app crea la carga en el Programador cuando Embarques la valide y reconoce la salida de Cargadores.</div>';
     if (p.estado === 'confirmado' && rol === 'vendedor' && p.origen === 'vendedor') h += '<div class="clis-fila"><button class="clis-btn sec" data-acc="rechazar">Cancelar este prepedido</button></div>';
     if (p.estado === 'confirmado' && rol === 'vendedor') h += '<a class="clis-btn wa" target="_blank" rel="noopener" href="' + wa(S.bandeja.waAdmin, 'Confirmé el prepedido ' + p.folio + ' de ' + (p.skanName || '') + ' (' + p.items.map(function (x) { return x.piezas + ' ' + x.nombre; }).join(', ') + '). ¿Me ayudan a fincarlo en Odoo?') + '">Avisar a Administración por WhatsApp</a>';
     if (p.estado === 'fincado' && (rol === 'admin' || rol === 'gerencia' || rol === 'programacion')) h += '<div class="clis-fila"><span class="clis-mini" style="flex:1">Se libera solo cuando Cargadores finaliza la unidad con el pedido <b>' + esc(p.remision) + '</b>.</span><button class="clis-btn sec" data-acc="liberar">Liberar manualmente</button>' + (DEMO ? '<button class="clis-btn" data-acc="simCarga">Simular Cargadores</button>' : '') + '</div>';
@@ -377,6 +380,9 @@
           var r = ($('[data-rem]', card).value || '').trim(); if (!r) { toast('Escribe el número de Odoo', true); return; }
           var ci = citaDe(card); if (!ci || !ci.fecha || !ci.hora) { toast('Elige el día y la hora de carga', true); return; }
           b.disabled = true; api('staff', 'fincar', { id: id, remision: r, items: itemsDe(card), cita: ci }).then(function () { return hecho('Registrado con ' + r + '. Embarques ya lo ve para validarlo.'); }).catch(falla);
+        } else if (acc === 'aprobar') {
+          var ca = citaDe(card); if (!ca || !ca.fecha || !ca.hora) { toast('Elige el día y la hora de carga', true); return; }
+          b.disabled = true; b.textContent = 'Levantando en Odoo…'; api('staff', 'aprobar', { id: id, items: itemsDe(card), cita: ca }).then(function (r) { return hecho(r.remision ? 'Levantado en Odoo: ' + r.remision + '. Embarques ya lo ve para validarlo.' : 'Aprobado. El ERP lo está levantando en Odoo.'); }).catch(function (e) { b.textContent = '✓ Aprobar y levantar en Odoo'; falla(e); });
         } else if (acc === 'citaVal' || acc === 'citaMov') {
           editorCita(p, $('[data-cita-ed]', card), acc === 'citaVal', hecho);
         } else if (acc === 'remision') {
@@ -430,7 +436,7 @@
   /* Selector de día + hora + unidad con disponibilidad. v = {fecha,hora,tipo}; se modifica en el lugar */
   function selectorCita(cont, v, op) {
     op = op || {}; var P = null, L = [], turno = 0;
-    cont.innerHTML = '<div class="clis-cita"><label class="c">Día<input type="date" data-cf value="' + esc(v.fecha || '') + '"></label><label class="c">Hora de llegada<input type="time" step="300" data-ch value="' + esc(v.hora || '') + '"></label><label class="c">Unidad<select data-ct><option value="">Por definir</option></select></label>' + (op.anden ? '<label class="c">Andén<input data-ca value="' + esc(v.anden || '') + '" placeholder="Opcional" maxlength="20"></label>' : '') + '</div><div data-cd class="clis-mini">Cargando horarios…</div>';
+    cont.innerHTML = '<div class="clis-cita"><label class="c">Día<input type="date" data-cf value="' + esc(v.fecha || '') + '"></label><label class="c">Hora de llegada<input type="time" step="300" data-ch value="' + esc(v.hora || '') + '"></label><label class="c">Unidad<select data-ct><option value="">Por definir</option></select></label>' + (op.anden ? '<label class="c">Andén<input data-ca value="' + esc(v.anden || '') + '" placeholder="' + (S.bandeja && S.bandeja.odooAuto ? 'Obligatorio' : 'Opcional') + '" maxlength="20"></label>' : '') + '</div><div data-cd class="clis-mini">Cargando horarios…</div>';
     var f = $('[data-cf]', cont), h = $('[data-ch]', cont), t = $('[data-ct]', cont), d = $('[data-cd]', cont), an = $('[data-ca]', cont);
     function pinta() {
       if (!P) return;
@@ -481,7 +487,7 @@
   }
   function editorCita(p, box, valida, listo) {
     if (box.innerHTML) { box.innerHTML = ''; return; }
-    var c = (p.cita && p.cita.prop) || p.cita || {}, v = { fecha: c.fecha || '', hora: c.hora || '', tipo: c.tipo || '', anden: (p.cita && p.cita.anden) || '' }, junta = valida && !(p.cita && p.cita.emb);
+    var c = (p.cita && p.cita.prop) || p.cita || {}, v = { fecha: c.fecha || '', hora: c.hora || '', tipo: c.tipo || '', anden: (p.cita && p.cita.anden) || '' }, junta = valida && !S.bandeja.odooAuto && !(p.cita && p.cita.emb);
     box.innerHTML = '<div class="clis-card" style="background:var(--p)"><div data-sel></div>' + (junta ? '<label class="c">¿Va en una unidad ya programada?<select data-junta><option value="">No, es una unidad nueva</option></select></label>' : '') + '<input data-cn placeholder="Comentario (opcional)" maxlength="160" style="width:100%"><div class="clis-fila"><button class="clis-btn ok" data-si>' + (valida ? '✓ Validar y programar' : p.cita && p.cita.estado === 'validada' ? 'Enviar a Embarques' : 'Guardar horario') + '</button>' + (valida && p.cita && p.cita.estado === 'validada' && p.cita.prop ? '<button class="clis-btn sec" data-igual>Dejarlo como estaba</button>' : '') + '<button class="clis-btn ghost" data-no>Cerrar</button></div></div>';
     selectorCita($('[data-sel]', box), v, { anden: valida, pedido: p });
     var ju = $('[data-junta]', box);
