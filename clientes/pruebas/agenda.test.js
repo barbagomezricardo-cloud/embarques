@@ -89,5 +89,15 @@ const falla = (p, re) => assert.rejects(p, (e) => re.test(e.publico || e.message
   // el prepedido del cliente sigue igual; al confirmar, su vendedor puede sugerir horario
   const c1 = (await core.cliente({ uid: 'u2' }, 'prepedido', { items: [{ code: '04MAS003', piezas: 5 }] })).pedido.id; await V('confirmar', { id: c1, cita: { fecha: '2026-12-30', hora: '15:00' } }); assert.equal(lee('cli/pedidos/' + c1).cita.estado, 'sugerida');
   await db.remove('embarques/r9'); await disparar(); assert.ok(!lee('cli/pedidos/' + q).cita.emb, 'borrar la unidad regresa el pedido');
+
+  // --- modo ERP: el pedido va a Odoo hasta que Ventas lo aprueba
+  core = C.create({ db, now: () => (t += 1000), newId: () => 'e' + String(++n).padStart(5, '0'), hashPin: (x) => x, odooAuto: true, extraEmbarque: (p) => ({ origenErp: 'pedido', sacos: String(p.items[0].piezas) }) });
+  pon('cli/catalogo/ELNUEVO', { n: 'EL NUEVO.', v: 'Armando', l: [] }); assert.ok((await V('nuevoDatos')).clientes.some((c) => c.n === 'EL NUEVO'));
+  const w = (await V('crearPrepedido', { skanName: 'EL NUEVO', items: [{ code: '04MAS003', piezas: 20 }], cita: { fecha: '2027-01-04', hora: '09:00', tipo: 'TORTON' } })).pedido; assert.ok(!w.clienteNuevo);
+  const pend = async () => (await core.erp('pendientes')).ordenes.map((o) => o.id); assert.ok(!(await pend()).includes(w.id), 'el vendedor autoriza pero todavía no va a Odoo');
+  await falla(V('aprobar', { id: w.id }), /permiso/); assert.ok((await A('bandeja')).odooAuto); await A('aprobar', { id: w.id, items: [{ code: '04MAS003', piezas: 30 }], cita: { fecha: '2027-01-04', hora: '10:00', tipo: 'TORTON' } });
+  assert.ok((await pend()).includes(w.id)); const od = await core.erp('orden', { id: w.id }); assert.equal(od.orden.lineas[0].cantidad, 30); assert.equal(od.orden.cita.hora, '10:00');
+  await core.erp('capturado', { id: w.id, ref: 'S00900' }); assert.ok(!(await pend()).includes(w.id)); assert.equal(lee('cli/pedidos/' + w.id).cita.por, 'VENTAS1');
+  await falla(E('citaValidar', { id: w.id, cita: { fecha: '2027-01-04', hora: '10:00' } }), /andén/); await E('citaValidar', { id: w.id, cita: { fecha: '2027-01-04', hora: '10:00' }, anden: '1' }); assert.equal(lee('embarques/pp_' + w.id).origenErp, 'pedido'); assert.equal(lee('embarques/pp_' + w.id).sacos, '30');
   console.log('AGENDA OK');
 })().catch((e) => { console.error('FALLÓ', e); process.exit(1); });
